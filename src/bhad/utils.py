@@ -837,7 +837,7 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
         df = X[self.selected_col]
 
         self.columns_ = []  # all final column names of the dummy matrix
-        self.level2index_ = dict()  # per feature: level -> column of the dummy matrix
+        self.unique_categories_, self.value2name_ = dict(), dict()
         indices = np.empty(df.shape, dtype=np.int32)
         for z, var in enumerate(str(c) for c in df.columns):
             codes, uniques = pd.factorize(
@@ -847,19 +847,15 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
                 raise ValueError(f"Column {var!r} contains missing values.")
             levels = uniques.tolist()
             self.unique_categories_[var] = levels
-            offset = len(self.columns_)
-            # the last column of each feature is the 'Unknown/Others' bucket
-            # for unseen levels; it is left out of value2name_ for consistency
+            indices[:, z] = codes + len(self.columns_)
+            # Add 'Unknown/Others' bucket for out of sample levels; it is left
+            # out of value2name_ for consistency
             names = [
                 f"{var}{self.prefix_sep_}{level}"
                 for level in levels + [self.oos_token_]
             ]
             self.columns_ += names
             self.value2name_[var] = dict(zip(levels, names[:-1]))
-            self.level2index_[var] = {
-                level: offset + k for k, level in enumerate(levels)
-            }
-            indices[:, z] = codes + offset
 
         self.names2index_ = {
             dummy_names: z for z, dummy_names in enumerate(self.columns_)
@@ -872,11 +868,10 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
     def X_(self) -> pd.DataFrame:
         """Training data with categorical columns (incl. the 'Others' level), built on access."""
         columns = {}
-        for z, (var, lookup) in enumerate(self.level2index_.items()):
-            levels = self.unique_categories_[var]
-            offset = lookup[levels[0]]
+        for z, (var, levels) in enumerate(self.unique_categories_.items()):
+            oos_index = self.names2index_[var + self.prefix_sep_ + self.oos_token_]
             columns[var] = pd.Categorical.from_codes(
-                self.column_indices_[:, z] - offset,
+                self.column_indices_[:, z] - (oos_index - len(levels)),
                 categories=levels + [self.oos_token_],
             )
         return pd.DataFrame(columns, index=self.training_index_)
@@ -934,7 +929,10 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
         out = np.empty(df.shape, dtype=np.int32)
         for z, var in enumerate(str(c) for c in df.columns):
             oos_index = self.names2index_[var + self.prefix_sep_ + self.oos_token_]
-            lookup = self.level2index_[var]
+            lookup = {
+                level: self.names2index_[name]
+                for level, name in self.value2name_[var].items()
+            }
             codes, uniques = pd.factorize(df.iloc[:, z])
             # one lookup per distinct value; the last entry serves code -1 (missing)
             table = np.array(
