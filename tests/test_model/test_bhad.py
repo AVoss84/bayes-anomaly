@@ -218,6 +218,25 @@ class TestBHADAppendScore:
         model.fit(numeric_data)
         assert "outlier_score" in model.scores_.columns
 
+    def test_predict_and_decision_function_on_training_data(
+        self, numeric_data: pd.DataFrame
+    ) -> None:
+        """With ``append_score=True`` the training data can still be scored.
+
+        Parameters
+        ----------
+        numeric_data :
+            Numeric training frame.
+        """
+        model = BHAD(contamination=0.05, nbins=5, append_score=True, verbose=False)
+        model.fit(numeric_data)
+        scores = model.scores_["outlier_score"].to_numpy()
+        np.testing.assert_allclose(
+            model.decision_function(numeric_data), scores - model.threshold_
+        )
+        expected = np.where(scores - model.threshold_ <= 0, -1, 1)
+        np.testing.assert_array_equal(model.predict(numeric_data), expected)
+
 
 class TestBHADExcludeCol:
     """Test column exclusion."""
@@ -226,6 +245,27 @@ class TestBHADExcludeCol:
         model = BHAD(contamination=0.05, nbins=5, exclude_col=["f3"], verbose=False)
         model.fit(numeric_data)
         assert "f3" not in model.df_.columns
+
+    def test_new_data_is_scored_without_the_excluded_column(
+        self, numeric_data: pd.DataFrame
+    ) -> None:
+        """Scores equal those of a model that never saw the excluded column.
+
+        Parameters
+        ----------
+        numeric_data :
+            Numeric training frame.
+        """
+        rng = np.random.default_rng(1)
+        new = pd.DataFrame(rng.normal(size=(50, 3)), columns=["f1", "f2", "f3"])
+        model = BHAD(nbins=5, exclude_col=["f3"], verbose=False).fit(numeric_data)
+        reference = BHAD(nbins=5, verbose=False).fit(numeric_data[["f1", "f2"]])
+        np.testing.assert_allclose(
+            model.score_samples(new), reference.score_samples(new[["f1", "f2"]])
+        )
+        np.testing.assert_array_equal(
+            model.predict(new), reference.predict(new[["f1", "f2"]])
+        )
 
 
 class TestBHADLevelStatistics:
