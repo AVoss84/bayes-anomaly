@@ -1,3 +1,4 @@
+import pytest
 import numpy as np
 import pandas as pd
 import bhad.utils as utils
@@ -165,12 +166,8 @@ def test_onehot_encoder_get_feature_names() -> None:
 
 def test_onehot_encoder_exclude_columns() -> None:
     """Excluded columns are absent from the dummy names."""
-    df = pd.DataFrame(
-        {"color": ["red", "blue", "red"], "drop_me": ["a", "b", "a"]}
-    )
-    enc = onehot_encoder(
-        exclude_columns=["drop_me"], prefix_sep="__", verbose=False
-    )
+    df = pd.DataFrame({"color": ["red", "blue", "red"], "drop_me": ["a", "b", "a"]})
+    enc = onehot_encoder(exclude_columns=["drop_me"], prefix_sep="__", verbose=False)
     enc.fit(df)
     names = enc.get_feature_names_out()
     assert names.tolist() == ["red", "blue", "OTHERS"]
@@ -256,9 +253,7 @@ def test_mvt2mixture_draw_shape_and_seed() -> None:
     assert np.array_equal(first_y, second_y)
     assert first_x.equals(second_x)
 
-    gauss_y, gauss_x = _mixture(k, seed=7, gaussian=True).draw(
-        n_samples=50, k=k, p=0.2
-    )
+    gauss_y, gauss_x = _mixture(k, seed=7, gaussian=True).draw(n_samples=50, k=k, p=0.2)
     assert gauss_x.shape == (50, k)
     assert set(np.unique(gauss_y)).issubset({0, 1})
 
@@ -282,3 +277,55 @@ def test_timer_decorator() -> None:
 
 
 # pytest -v tests
+
+
+def test_onehot_encoder_transform_indices_match_sparse_matrix() -> None:
+    """The column indices and the sparse matrix describe the same encoding."""
+    df = pd.DataFrame({"a": ["x", "y", "x", "z"], "b": [1, 2, 2, 1]})
+    enc = onehot_encoder(prefix_sep="__", verbose=False).fit(df)
+    new = pd.DataFrame({"a": ["z", "unseen", "x"], "b": [2, 1, 7]})
+    idx = enc.transform_indices(new)
+    dense = enc.transform(new).toarray()
+    assert idx.shape == (3, 2)
+    assert (dense.sum(axis=1) == 2).all()
+    for row, cols in enumerate(idx):
+        assert np.flatnonzero(dense[row]).tolist() == cols.tolist()
+    # unseen levels land in the OTHERS bucket of their own feature
+    assert enc.columns_[idx[1, 0]] == "a__OTHERS"
+    assert enc.columns_[idx[2, 1]] == "b__OTHERS"
+
+
+def test_onehot_encoder_fit_indices_equal_transform_indices() -> None:
+    """Encoding the training data again gives the indices stored by ``fit``."""
+    df = pd.DataFrame({"a": list("xyxzxy"), "b": list("uvvuuv")})
+    enc = onehot_encoder(prefix_sep="__", verbose=False).fit(df)
+    np.testing.assert_array_equal(enc.column_indices_, enc.transform_indices(df))
+    np.testing.assert_array_equal(enc.dummyX_.toarray(), enc.transform(df).toarray())
+
+
+def test_onehot_encoder_transform_does_not_return_training_matrix_for_other_data() -> (
+    None
+):
+    """New data with the same shape and index as the training data is encoded anew."""
+    df = pd.DataFrame({"a": ["x", "y", "x"]})
+    enc = onehot_encoder(prefix_sep="__", verbose=False).fit(df)
+    other = pd.DataFrame({"a": ["y", "y", "y"]})
+    cols = [enc.columns_[i] for i in enc.transform_indices(other)[:, 0]]
+    assert cols == ["a__y"] * 3
+
+
+def test_onehot_encoder_missing_values_raise() -> None:
+    """Missing values cannot be encoded while fitting."""
+    df = pd.DataFrame({"a": ["x", None, "y"]})
+    enc = onehot_encoder(prefix_sep="__", verbose=False)
+    with pytest.raises(ValueError, match="missing"):
+        enc.fit(df)
+
+
+def test_onehot_encoder_missing_value_in_new_data_goes_to_others() -> None:
+    """A missing value in new data is treated like an unseen level."""
+    enc = onehot_encoder(prefix_sep="__", verbose=False).fit(
+        pd.DataFrame({"a": ["x", "y"]})
+    )
+    idx = enc.transform_indices(pd.DataFrame({"a": ["x", None, np.nan]}))
+    assert [enc.columns_[i] for i in idx[:, 0]] == ["a__x", "a__OTHERS", "a__OTHERS"]

@@ -226,3 +226,105 @@ class TestBHADExcludeCol:
         model = BHAD(contamination=0.05, nbins=5, exclude_col=["f3"], verbose=False)
         model.fit(numeric_data)
         assert "f3" not in model.df_.columns
+
+
+class TestBHADLevelStatistics:
+    """The fitted model keeps one active one-hot column per feature, not dense matrices."""
+
+    @pytest.fixture
+    def tiny(self) -> pd.DataFrame:
+        """Three observations whose scores can be worked out by hand."""
+        return pd.DataFrame({"a": ["x", "x", "y"], "b": ["u", "v", "v"]})
+
+    def test_scores_match_hand_computed_log_probabilities(
+        self, tiny: pd.DataFrame
+    ) -> None:
+        """Score = sum of log((alpha + count) / total) over the observed levels.
+
+        Parameters
+        ----------
+        tiny :
+            Three-row categorical frame with known level counts.
+        """
+        model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
+        # 6 one-hot columns (2 levels + 'OTHERS' per feature): total = 0.5 * 6 + 6
+        p = lambda count: np.log((0.5 + count) / 9)
+        expected = [p(2) + p(1), p(2) + p(2), p(1) + p(2)]
+        np.testing.assert_allclose(model.scores_.to_numpy(), expected)
+
+    def test_fit_stores_indices_and_counts_only(self, tiny: pd.DataFrame) -> None:
+        """Training state is (n, n_features) arrays, no (n, n_one_hot) matrix.
+
+        Parameters
+        ----------
+        tiny :
+            Three-row categorical frame with known level counts.
+        """
+        model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
+        assert model.active_columns_.shape == (3, 2)
+        assert model.level_counts_.tolist() == [[2, 1], [2, 2], [1, 2]]
+        for dense in ("df_one_", "f_mat_", "f_mat_bayes_"):
+            assert dense not in vars(model)
+
+    def test_dense_matrices_are_built_on_access(self, tiny: pd.DataFrame) -> None:
+        """``df_one_``, ``f_mat_`` and ``f_mat_bayes_`` keep their old meaning.
+
+        Parameters
+        ----------
+        tiny :
+            Three-row categorical frame with known level counts.
+        """
+        model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
+        assert model.df_one_.shape == (3, 6)
+        assert (model.df_one_.sum(axis=1) == 2).all()
+        np.testing.assert_array_equal(model.f_mat_.sum(axis=1), [3, 4, 3])
+        np.testing.assert_allclose(
+            model.f_mat_bayes_.sum(axis=1), model.scores_.to_numpy()
+        )
+        np.testing.assert_array_equal(model.f_mat_ > 0, model.df_one_)
+
+    def test_new_data_updates_counts_with_the_new_rows(
+        self, tiny: pd.DataFrame
+    ) -> None:
+        """Scoring adds the new rows to the counts; unseen levels go to 'OTHERS'.
+
+        Parameters
+        ----------
+        tiny :
+            Three-row categorical frame with known level counts.
+        """
+        model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
+        new = pd.DataFrame({"a": ["x", "never_seen"], "b": ["u", "v"]}, index=[10, 11])
+        scores = model.score_samples(new)
+        assert scores.index.tolist() == [10, 11]
+        # 'x' and 'v' counts grow by 1; 'never_seen' is counted in the 'OTHERS' bucket
+        assert model.level_counts.tolist() == [[3, 2], [1, 3]]
+        assert model.f_mat.shape == (2, 6)
+        np.testing.assert_array_equal(model.f_mat.sum(axis=1), [5, 4])
+
+    def test_scoring_training_data_restores_training_counts(
+        self, tiny: pd.DataFrame
+    ) -> None:
+        """After scoring new data, scoring the training data resets the counts.
+
+        Parameters
+        ----------
+        tiny :
+            Three-row categorical frame with known level counts.
+        """
+        model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
+        model.score_samples(pd.DataFrame({"a": ["x"], "b": ["u"]}, index=[10]))
+        model.score_samples(tiny)
+        assert model.level_counts is model.level_counts_
+
+    def test_many_levels_do_not_need_a_dense_matrix(self) -> None:
+        """Thousands of levels per feature fit with a small memory footprint."""
+        rng = np.random.default_rng(0)
+        n = 5_000
+        X = pd.DataFrame(
+            {f"c{j}": rng.integers(0, 4_000, size=n).astype(str) for j in range(3)}
+        )
+        model = BHAD(cat_features=list(X), verbose=False).fit(X)
+        assert len(model.enc_.columns_) > 8_000
+        assert model.active_columns_.nbytes == n * 3 * 4
+        assert model.scores_.notna().all()

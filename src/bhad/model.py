@@ -89,6 +89,79 @@ class BHAD(BaseEstimator, OutlierMixin):
     def __repr__(self) -> str:
         return f"BHAD(contamination = {self.contamination}, alpha = {self.alpha}, exclude_col = {self.exclude_col}, numeric_features = {self.numeric_features}, cat_features = {self.cat_features}, append_score = {self.append_score}, verbose = {self.verbose}, nbins = {self.nbins}, discretize = {self.discretize})"
 
+    def _dense(self, active_columns: np.ndarray, values: np.ndarray) -> np.ndarray:
+        """Spread per-feature values into the dense one-hot layout.
+
+        Parameters
+        ----------
+        active_columns : np.ndarray of shape (n, n_features)
+            Index of the one-hot column that is 1, per observation and feature.
+        values : np.ndarray of shape (n, n_features)
+            Value to put into that column.
+
+        Returns
+        -------
+        np.ndarray of shape (n, n_one_hot_columns)
+            Zeros except at the active columns.
+        """
+        dense = np.zeros(
+            (active_columns.shape[0], len(self.enc_.columns_)), dtype=values.dtype
+        )
+        np.put_along_axis(dense, active_columns, values, axis=1)
+        return dense
+
+    @property
+    def df_one(self) -> np.ndarray:
+        """Dense one-hot matrix of the data scored last (built on access).
+
+        Needs ``n x n_one_hot_columns`` bytes; prefer ``active_columns``.
+        """
+        return self._dense(
+            self.active_columns, np.ones(self.active_columns.shape, bool)
+        )
+
+    @property
+    def df_one_(self) -> np.ndarray:
+        """Dense one-hot matrix of the training data (built on access).
+
+        Needs ``n x n_one_hot_columns`` bytes; prefer ``active_columns_``.
+        """
+        return self._dense(
+            self.active_columns_, np.ones(self.active_columns_.shape, bool)
+        )
+
+    @property
+    def f_mat(self) -> np.ndarray:
+        """Dense matrix of level counts for the data scored last (built on access).
+
+        Needs ``8 x n x n_one_hot_columns`` bytes; prefer ``level_counts``.
+        """
+        return self._dense(self.active_columns, self.level_counts)
+
+    @property
+    def f_mat_(self) -> np.ndarray:
+        """Dense matrix of level counts for the training data (built on access).
+
+        Needs ``8 x n x n_one_hot_columns`` bytes; prefer ``level_counts_``.
+        """
+        return self._dense(self.active_columns_, self.level_counts_)
+
+    @property
+    def f_mat_bayes(self) -> np.ndarray:
+        """Dense matrix of log predictive probabilities of the training data.
+
+        Needs ``8 x n x n_one_hot_columns`` bytes. Same as ``f_mat_bayes_``.
+        """
+        return self.f_mat_bayes_
+
+    @property
+    def f_mat_bayes_(self) -> np.ndarray:
+        """Dense matrix of log predictive probabilities of the training data.
+
+        Needs ``8 x n x n_one_hot_columns`` bytes; the scores are the row sums.
+        """
+        return self._dense(self.active_columns_, self.log_pred_[self.active_columns_])
+
     def _is_same_data(self, X1: pd.DataFrame, X2: pd.DataFrame) -> bool:
         """Fast check if two DataFrames are the same (by shape and index)."""
         if X1.shape != X2.shape:
@@ -119,53 +192,39 @@ class BHAD(BaseEstimator, OutlierMixin):
             warnings.warn("Not all features in X are categorical!!")
         self.df = df
 
-        # Apply one-hot encoder to categorical -> sparse dummy matrix
+        # One-hot encode the categorical features. Every observation has exactly
+        # one active dummy column per feature, so instead of the (n x n_dummies)
+        # matrix only the index of that column per feature is kept.
         # -------------------------------------------------------------
-        # unique_categories_ = [df[var].unique().tolist() + ['infrequent'] for var in df.columns]
-        # self.enc = OneHotEncoder(handle_unknown='infrequent_if_exist', dtype = int, categories = unique_categories_)
-        self.enc = utils.onehot_encoder(
-            prefix_sep="__", verbose=self.verbose
-        )  # more flexible but much slower
-        self.df_one = self.enc.fit_transform(df).toarray()
-        assert all(
-            np.sum(self.df_one, axis=1) == df.shape[1]
-        ), "Row sums must be equal to number of features!!"
+        self.enc = utils.onehot_encoder(prefix_sep="__", verbose=self.verbose)
+        self.enc.fit(df)
+        self.active_columns = self.enc.column_indices_  # shape (n, n_features)
+        n_dummies = len(self.enc.columns_)
         if self.verbose:
-            print("Matrix dimension after one-hot encoding:", self.df_one.shape)
+            print("Matrix dimension after one-hot encoding:", (df.shape[0], n_dummies))
         self.columns_onehot_ = self.enc.get_feature_names_out()
 
         # Prior parameters and sufficient statistics:
         # ---------------------------------------------
         self.alphas = np.array(
-            [self.alpha] * self.df_one.shape[1]
+            [self.alpha] * n_dummies
         )  # Dirichlet concentration parameters; aka pseudo counts
-        self.freq = self.df_one.sum(
-            axis=0
+        self.freq = np.bincount(
+            self.active_columns.ravel(), minlength=n_dummies
         )  # suff. statistics of multinomial likelihood
         self.log_pred = np.log(
             (self.alphas + self.freq) / np.sum(self.alphas + self.freq)
         )  # log posterior predictive probabilities for single trial / multinoulli
 
-        # Duplicate list of marg. freq. in an array for elementwise multiplication
-        # i.e. Repeat counts for each obs. i =1...n
-        # ---------------------------------------------------------------------------
-        # Keep frequencies for explanation later
-        a = np.tile(
-            self.freq, (self.df_shape[0], 1)
-        )  # Repeat counts for each obs. i =1...n
-        a_bayes = np.tile(self.log_pred, (self.df_shape[0], 1))
-
-        # Keep only nonzero matrix entries
-        # (via one-hot encoding matrix), i.e. freq. for respective entries
-        # Assign each obs. the overall category count
+        # Frequency of the level each observation takes in each feature;
+        # kept for the explanation later
         # -------------------------------------------------------------------
-        self.f_mat = self.df_one * np.array(a)  # keep only nonzero matrix entries
-        self.f_mat_bayes = self.df_one * np.array(a_bayes)
+        self.level_counts = self.freq[self.active_columns]
 
         # Calculate outlier score for each row (observation),
         # see equation (5) in [1]
         # -----------------------------------------------------
-        out = pd.Series(self.f_mat_bayes.sum(axis=1), index=df.index)
+        out = pd.Series(self.log_pred[self.active_columns].sum(axis=1), index=df.index)
         if self.append_score:
             out = pd.concat([df, pd.DataFrame(out, columns=["outlier_score"])], axis=1)
         return out
@@ -271,11 +330,11 @@ class BHAD(BaseEstimator, OutlierMixin):
             self.scores,
             self.freq,
         )
-        self.enc_, self.df_one_, self.f_mat_, self.f_mat_bayes_ = (
+        self.enc_, self.active_columns_, self.level_counts_, self.log_pred_ = (
             self.enc,
-            self.df_one,
-            self.f_mat,
-            self.f_mat_bayes,
+            self.active_columns,
+            self.level_counts,
+            self.log_pred,
         )
         self.numeric_features_, self.cat_features_ = (
             self.numeric_features,
@@ -308,7 +367,8 @@ class BHAD(BaseEstimator, OutlierMixin):
 
         if is_training_data:
             # Return cached scores for training data
-            self.f_mat = self.f_mat_.copy()
+            self.active_columns = self.active_columns_
+            self.level_counts = self.level_counts_
             return self.scores_
 
         # Apply discretization if enabled
@@ -317,28 +377,24 @@ class BHAD(BaseEstimator, OutlierMixin):
         if self.verbose:
             print("\nScore input data.")
             print("Apply fitted one-hot encoder.")
-        df = X_disc.copy()
-        self.df_one = self.enc_.transform(
-            df
-        ).toarray()  # apply fitted one-hot encoder to categorical -> sparse dummy matrix
-        assert all(
-            np.sum(self.df_one, axis=1) == df.shape[1]
-        ), "Row sums must be equal to number of features!!"
+        self.active_columns = self.enc_.transform_indices(X_disc)
 
         # Update suff. stat with abs. freq. of new data points/levels
-        self.freq_updated_ = self.freq_ + self.df_one.sum(axis=0)
-        # freq_updated = np.log(np.exp(self.freq) + self.df_one + alpha)    # multinomial-dirichlet
+        self.freq_updated_ = self.freq_ + np.bincount(
+            self.active_columns.ravel(), minlength=len(self.freq_)
+        )
 
         # Log posterior predictive probabilities for single trial / multinoulli
         self.log_pred = np.log(
             (self.alphas + self.freq_updated_)
             / np.sum(self.alphas + self.freq_updated_)
         )
-        self.f_mat = (
-            self.freq_updated_ * self.df_one
-        )  # get level specific counts for X, e.g. test set
-        f_mat_bayes = self.log_pred * self.df_one
-        self.scores = pd.Series(f_mat_bayes.sum(axis=1), index=X.index)
+        self.level_counts = self.freq_updated_[
+            self.active_columns
+        ]  # get level specific counts for X, e.g. test set
+        self.scores = pd.Series(
+            self.log_pred[self.active_columns].sum(axis=1), index=X.index
+        )
 
         return self.scores
 

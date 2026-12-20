@@ -118,7 +118,7 @@ This is the calculation in [section 2.4][sec-2-4], in the form the package runs.
 
 1. Drop columns named in `exclude_col`.
 2. For each numeric column, choose \(K\) as above and cut the column at the knots. A categorical column keeps one bin per observed level.
-3. One-hot encode the binned frame. Row \(i\) has a single 1 in the bin occupied by each feature. An unseen categorical level is mapped to the `OTHERS` bin.
+3. One-hot encode the binned frame. Row \(i\) has a single 1 in the bin occupied by each feature. An unseen categorical level is mapped to the `OTHERS` bin. The package never builds this matrix: it keeps one integer per row and feature, the index of the bin that holds the 1 (`active_columns_`), so memory grows with the number of features and not with the number of bins or levels.
 4. Set \(n_k\) to the column sums and \(\alpha_k = \alpha\) (default \(1/2\)).
 5. The contribution of bin \(k\) is \(\log((\alpha_k + n_k) / \sum_k (\alpha_k + n_k))\).
 6. The score of row \(i\) is the sum of the contributions of the bins that row occupies.
