@@ -865,20 +865,36 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
             dummy_names: z for z, dummy_names in enumerate(self.columns_)
         }
         self.column_indices_ = indices
+        self.training_index_ = df.index
         return self
 
     @property
-    def dummyX_(self) -> csr_matrix:
-        """Sparse one-hot matrix of the training data, built on access."""
-        return self._to_sparse(self.column_indices_)
+    def X_(self) -> pd.DataFrame:
+        """Training data with categorical columns (incl. the 'Others' level), built on access."""
+        columns = {}
+        for z, (var, lookup) in enumerate(self.level2index_.items()):
+            levels = self.unique_categories_[var]
+            offset = lookup[levels[0]]
+            columns[var] = pd.Categorical.from_codes(
+                self.column_indices_[:, z] - offset,
+                categories=levels + [self.oos_token_],
+            )
+        return pd.DataFrame(columns, index=self.training_index_)
 
-    def _to_sparse(self, indices: np.ndarray) -> csr_matrix:
+    @property
+    def dummyX_(self) -> csr_matrix:
+        """Sparse (bool) one-hot matrix of the training data, built on access."""
+        return self._to_sparse(self.column_indices_, dtype=bool)
+
+    def _to_sparse(self, indices: np.ndarray, dtype: type = np.float64) -> csr_matrix:
         """Turn column indices (one per row and feature) into a sparse matrix.
 
         Parameters
         ----------
         indices : np.ndarray of shape (n_rows, n_features)
             Index of the one-hot column that is 1, per row and feature.
+        dtype : type, optional
+            Data type of the stored ones.
 
         Returns
         -------
@@ -888,7 +904,7 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
         n_rows, n_features = indices.shape
         return csr_matrix(
             (
-                np.ones(indices.size, dtype=np.float64),
+                np.ones(indices.size, dtype=dtype),
                 indices.ravel(),
                 np.arange(0, indices.size + 1, n_features),
             ),

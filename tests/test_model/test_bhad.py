@@ -328,3 +328,17 @@ class TestBHADLevelStatistics:
         assert len(model.enc_.columns_) > 8_000
         assert model.active_columns_.nbytes == n * 3 * 4
         assert model.scores_.notna().all()
+
+
+def test_dense_compatibility_attributes_keep_their_old_dtypes() -> None:
+    """Training matrices are bool/int, matrices for new data float (as before)."""
+    data = pd.DataFrame({"a": ["x", "x", "y"], "b": ["u", "v", "v"]})
+    model = BHAD(cat_features=["a", "b"], verbose=False).fit(data)
+    assert model.df_one.dtype == bool and model.f_mat.dtype == np.int64
+    model.score_samples(pd.DataFrame({"a": ["y"], "b": ["u"]}, index=[9]))
+    assert model.df_one.dtype == np.float64 and model.f_mat.dtype == np.float64
+    assert model.df_one_.dtype == bool and model.f_mat_.dtype == np.int64
+    assert model.f_mat_bayes_.dtype == np.float64
+    assert model.enc_.dummyX_.dtype == bool
+    assert (model.enc_.X_.dtypes == "category").all()
+    assert model.enc_.X_["a"].tolist() == ["x", "x", "y"]

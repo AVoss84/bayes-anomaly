@@ -114,10 +114,12 @@ class BHAD(BaseEstimator, OutlierMixin):
     def df_one(self) -> np.ndarray:
         """Dense one-hot matrix of the data scored last (built on access).
 
-        Needs ``n x n_one_hot_columns`` bytes; prefer ``active_columns``.
+        Needs ``n x n_one_hot_columns`` bytes (8 times that for new data, which
+        is float64); prefer ``active_columns``.
         """
+        dtype = bool if self.active_columns is self.active_columns_ else np.float64
         return self._dense(
-            self.active_columns, np.ones(self.active_columns.shape, bool)
+            self.active_columns, np.ones(self.active_columns.shape, dtype)
         )
 
     @property
@@ -135,8 +137,12 @@ class BHAD(BaseEstimator, OutlierMixin):
         """Dense matrix of level counts for the data scored last (built on access).
 
         Needs ``8 x n x n_one_hot_columns`` bytes; prefer ``level_counts``.
+        Integer for the training data, float64 for new data.
         """
-        return self._dense(self.active_columns, self.level_counts)
+        counts = self.level_counts
+        if self.active_columns is not self.active_columns_:
+            counts = counts.astype(np.float64)
+        return self._dense(self.active_columns, counts)
 
     @property
     def f_mat_(self) -> np.ndarray:

@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from statsmodels.distributions.empirical_distribution import ECDF
 from sklearn.utils.validation import check_is_fitted
+from tqdm.auto import tqdm
 from bhad.model import BHAD
 from bhad.utils import Discretize, timer
 
@@ -295,7 +296,10 @@ class Explainer:
         text_twist = cell_text[i, j]  # sorted like the features
 
         explanation = np.full(n, None, dtype=object)
-        for obs in np.flatnonzero(keep_twist.any(axis=1)).tolist():
+        has_text = keep_twist.any(axis=1).tolist()
+        for obs in tqdm(range(n)):
+            if not has_text[obs]:
+                continue
             parts = [t for t in text_twist[obs, keep_twist[obs]] if t is not None]
             if parts:
                 explanation[obs] = "\n".join(parts)
