@@ -168,6 +168,10 @@ class Discretize(BaseEstimator, TransformerMixin):
                 print(f"Setting maximum number of bins {self.prior_max_M }.")
 
         df_new = X.copy()
+        if len(df_new) and df_new.index[0] != 0:
+            # conform with a 0...n-1 index in explainer and elsewhere
+            # (on a copy; the caller's frame is left as is)
+            df_new = df_new.reset_index(drop=True)
         self.nbins = (
             self.nof_bins
         )  # initialize (might be changed in case of low variance features)
@@ -299,8 +303,9 @@ class Discretize(BaseEstimator, TransformerMixin):
         Parameters
         ----------
         X : pandas.DataFrame
-            Data with the numeric columns used in ``fit``. It is not modified;
-            the index of ``X`` is kept in the result.
+            Data with the numeric columns used in ``fit``. It is not modified.
+            If its index does not start at 0, the result has the index
+            ``0..n-1``.
 
         Returns
         -------
@@ -308,6 +313,10 @@ class Discretize(BaseEstimator, TransformerMixin):
             Copy of ``X`` with the numeric columns replaced by their bins.
         """
         df_new = X.copy()
+        if len(df_new) and df_new.index[0] != 0:
+            # conform with a 0...n-1 index in explainer and elsewhere
+            # (on a copy; the caller's frame is left as is)
+            df_new = df_new.reset_index(drop=True)
         self.cat_columns = df_new.select_dtypes(
             include=["object", "category"]
         ).columns.tolist()  # categorical (for later reference in postproc.)
@@ -358,7 +367,8 @@ class Discretize(BaseEstimator, TransformerMixin):
         Parameters
         ----------
         X : pandas.DataFrame
-            Training data. It is not modified; its index is kept.
+            Training data. It is not modified. If its index does not start at
+            0, the result has the index ``0..n-1``.
         y : None
             Ignored, present for API consistency.
         **fit_params

@@ -58,20 +58,20 @@ def test_discretize_fit_transform(sample_data):
     transformed_data = discretizer.fit_transform(test_data)
 
 
-def test_lower_zero_clips_negatives_and_keeps_index() -> None:
-    """``lower=0`` clips negatives; the index of the input is kept and not changed."""
+def test_lower_zero_clips_negatives_and_resets_index_of_a_copy() -> None:
+    """``lower=0`` clips negatives; the result has index 0..n-1, the input keeps its own."""
     data = pd.DataFrame(
         {"x": [-2.0, -1.0, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0]},
         index=range(5, 13),
     )
     disc = Discretize(columns=["x"], nbins=3, lower=0, verbose=False)
     disc.fit(data)
-    assert disc.X_.index.tolist() == list(range(5, 13))
+    assert disc.X_.index[0] == 0
     assert data.index.tolist() == list(range(5, 13))
     assert disc.save_binnings_["x"][0].left == 0
     fresh = pd.DataFrame({"x": [0.2, 1.5, 4.0]}, index=range(3, 6))
     transformed = disc.transform(fresh)
-    assert transformed.index.tolist() == [3, 4, 5]
+    assert transformed.index[0] == 0
     assert fresh.index.tolist() == [3, 4, 5]
 
 

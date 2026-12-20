@@ -407,7 +407,7 @@ class BHAD(BaseEstimator, OutlierMixin):
             self.active_columns
         ]  # get level specific counts for X, e.g. test set
         self.scores = pd.Series(
-            self.log_pred[self.active_columns].sum(axis=1), index=X.index
+            self.log_pred[self.active_columns].sum(axis=1), index=X_disc.index
         )
 
         return self.scores

@@ -394,20 +394,23 @@ class TestBHADTrainingDataDetection:
         train = self.frame(0, shift=5)
         model = self.model().fit(train)
         scores = model.score_samples(train)
-        assert scores.index.equals(train.index)
-        np.testing.assert_array_equal(scores, model.scores_)
+        pd.testing.assert_series_equal(scores, model.scores_)
         assert (
             model.predict(train) == np.where(model.scores_ <= model.threshold_, -1, 1)
         ).all()
 
-    def test_input_frames_are_not_modified_and_scores_keep_their_index(self) -> None:
-        """``fit`` and ``score_samples`` leave the caller's index alone."""
+    def test_input_frames_are_not_modified(self) -> None:
+        """``fit`` and ``score_samples`` leave the caller's frame alone.
+
+        As before, scores of frames whose index does not start at 0 come back
+        with the index ``0..n-1``.
+        """
         train, test = self.frame(0, shift=5), self.frame(1, n=60, shift=7)
         train_before, test_before = train.copy(), test.copy()
         model = self.model().fit(train)
         scores = model.score_samples(test)
         pd.testing.assert_frame_equal(train, train_before)
         pd.testing.assert_frame_equal(test, test_before)
-        assert model.scores_.index.equals(train.index)
-        assert scores.index.equals(test.index)
+        assert model.scores_.index.equals(pd.RangeIndex(len(train)))
+        assert scores.index.equals(pd.RangeIndex(len(test)))
         assert model.predict(test).shape == (60,)
