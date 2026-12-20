@@ -342,3 +342,75 @@ def test_dense_compatibility_attributes_keep_their_old_dtypes() -> None:
     assert model.enc_.dummyX_.dtype == bool
     assert (model.enc_.X_.dtypes == "category").all()
     assert model.enc_.X_["a"].tolist() == ["x", "x", "y"]
+
+
+class TestBHADTrainingDataDetection:
+    """Only the training data itself gets the stored training scores."""
+
+    @staticmethod
+    def frame(seed: int, n: int = 150, shift: int = 0) -> pd.DataFrame:
+        """Numeric and categorical columns with index ``shift .. shift + n - 1``."""
+        rng = np.random.default_rng(seed)
+        data = pd.DataFrame(
+            {
+                "a": rng.normal(size=n),
+                "b": rng.normal(size=n),
+                "c": rng.choice(["x", "y", "z"], size=n),
+            }
+        )
+        data.index = data.index + shift
+        return data
+
+    @staticmethod
+    def model() -> BHAD:
+        return BHAD(num_features=["a", "b"], cat_features=["c"], verbose=False)
+
+    def test_other_data_with_same_shape_and_index_is_scored_anew(self) -> None:
+        """A test set as long as the training set does not get the training scores."""
+        train, test = self.frame(0), self.frame(1)
+        model = self.model().fit(train)
+        assert not np.allclose(model.score_samples(test), model.scores_)
+        assert not np.allclose(
+            model.decision_function(test), model.scores_ - model.threshold_
+        )
+
+    def test_training_data_and_a_copy_get_the_stored_scores(self) -> None:
+        """The training frame, or an equal copy of it, returns ``scores_``."""
+        train = self.frame(0)
+        model = self.model().fit(train)
+        pd.testing.assert_series_equal(model.score_samples(train), model.scores_)
+        pd.testing.assert_series_equal(model.score_samples(train.copy()), model.scores_)
+
+    def test_one_changed_value_is_enough_to_score_anew(self) -> None:
+        """Editing a single cell of the training frame means it is no longer training data."""
+        train = self.frame(0)
+        model = self.model().fit(train)
+        edited = train.copy()
+        edited.loc[3, "a"] = 25.0
+        assert not np.allclose(model.score_samples(edited), model.scores_)
+
+    def test_training_data_with_a_shifted_index_is_recognised(self) -> None:
+        """An index that does not start at 0 does not hide the training data."""
+        train = self.frame(0, shift=5)
+        model = self.model().fit(train)
+        scores = model.score_samples(train)
+        pd.testing.assert_series_equal(scores, model.scores_)
+        assert (
+            model.predict(train) == np.where(model.scores_ <= model.threshold_, -1, 1)
+        ).all()
+
+    def test_input_frames_are_not_modified(self) -> None:
+        """``fit`` and ``score_samples`` leave the caller's frame alone.
+
+        As before, scores of frames whose index does not start at 0 come back
+        with the index ``0..n-1``.
+        """
+        train, test = self.frame(0, shift=5), self.frame(1, n=60, shift=7)
+        train_before, test_before = train.copy(), test.copy()
+        model = self.model().fit(train)
+        scores = model.score_samples(test)
+        pd.testing.assert_frame_equal(train, train_before)
+        pd.testing.assert_frame_equal(test, test_before)
+        assert model.scores_.index.equals(pd.RangeIndex(len(train)))
+        assert scores.index.equals(pd.RangeIndex(len(test)))
+        assert model.predict(test).shape == (60,)

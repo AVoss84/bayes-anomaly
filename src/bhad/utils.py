@@ -167,11 +167,11 @@ class Discretize(BaseEstimator, TransformerMixin):
             if self.verbose:
                 print(f"Setting maximum number of bins {self.prior_max_M }.")
 
-        if X.index[0] != 0:
-            X.reset_index(
-                drop=True, inplace=True
-            )  # Need this to conform with 0...n-1 index in explainer and elsewhere
         df_new = X.copy()
+        if len(df_new) and df_new.index[0] != 0:
+            # conform with a 0...n-1 index in explainer and elsewhere
+            # (on a copy; the caller's frame is left as is)
+            df_new = df_new.reset_index(drop=True)
         self.nbins = (
             self.nof_bins
         )  # initialize (might be changed in case of low variance features)
@@ -298,13 +298,25 @@ class Discretize(BaseEstimator, TransformerMixin):
 
     # @timer
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
+        """Map the numeric columns of X to the bins learned in ``fit``.
 
-        if X.index[0] != 0:
-            X.reset_index(
-                drop=True, inplace=True
-            )  # Need this to conform with 0...n-1 index in explainer and elsewhere
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Data with the numeric columns used in ``fit``. It is not modified.
+            If its index does not start at 0, the result has the index
+            ``0..n-1``.
 
+        Returns
+        -------
+        pandas.DataFrame
+            Copy of ``X`` with the numeric columns replaced by their bins.
+        """
         df_new = X.copy()
+        if len(df_new) and df_new.index[0] != 0:
+            # conform with a 0...n-1 index in explainer and elsewhere
+            # (on a copy; the caller's frame is left as is)
+            df_new = df_new.reset_index(drop=True)
         self.cat_columns = df_new.select_dtypes(
             include=["object", "category"]
         ).columns.tolist()  # categorical (for later reference in postproc.)
@@ -322,9 +334,10 @@ class Discretize(BaseEstimator, TransformerMixin):
         # Update & Keep for model explainer
         self.df_orig = df_new[self.columns_ + self.cat_columns].copy()
 
-        # if you already have it from fit then just output it
-        if hasattr(self, "X_") and self._is_same_data(X, self.X_):
-            return self.X_
+        # The training data itself: return the bins from fit (they include the
+        # jitter of close-to-zero-variance features)
+        if self.df_orig.equals(self.df_orig_):
+            return self.X_.copy()
 
         # Vectorized mapping of new values to discrete training buckets/bins:
         for col in self.columns_:
@@ -341,13 +354,32 @@ class Discretize(BaseEstimator, TransformerMixin):
 
         return df_new
 
-    def _is_same_data(self, X1: pd.DataFrame, X2: pd.DataFrame) -> bool:
-        """Fast check if two DataFrames are the same (by shape and index)."""
-        if X1.shape != X2.shape:
-            return False
-        if not X1.index.equals(X2.index):
-            return False
-        return True
+    def fit_transform(
+        self, X: pd.DataFrame, y: None = None, **fit_params
+    ) -> pd.DataFrame:
+        """Fit to X and return its binned version.
+
+        The binned training data is a by-product of ``fit`` (it includes the
+        jitter added to features with close to zero variance), so it is returned
+        as is instead of being binned a second time; ``transform`` does the same
+        when it is given data equal to the training data.
+
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Training data. It is not modified. If its index does not start at
+            0, the result has the index ``0..n-1``.
+        y : None
+            Ignored, present for API consistency.
+        **fit_params
+            Ignored.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Copy of ``X`` with the numeric columns replaced by their bins.
+        """
+        return self.fit(X).X_.copy()
 
 
 def freedman_diaconis(data: np.array, return_width: bool = False) -> int:
@@ -956,14 +988,6 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
             Dummy/One-hot matrix.
         """
         return self._to_sparse(self.transform_indices(X))
-
-    def _is_same_data(self, X1: pd.DataFrame, X2: pd.DataFrame) -> bool:
-        """Fast check if two DataFrames are the same (by shape and index)."""
-        if X1.shape != X2.shape:
-            return False
-        if not X1.index.equals(X2.index):
-            return False
-        return True
 
     def get_feature_names_out(self, input_features: list = None) -> np.array:
         """

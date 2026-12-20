@@ -124,7 +124,7 @@ This is the calculation in [section 2.4][sec-2-4], in the form the package runs.
 6. The score of row \(i\) is the sum of the contributions of the bins that row occupies.
 7. The threshold is the `contamination` quantile of the training scores. Rows at or below it are outliers.
 
-Scoring a frame with the same shape and the same index as the training frame returns the stored training scores. Scoring any other frame adds that frame’s bin counts to \(n_k\) before step 5, then applies the one-hot encoder that was fitted on the training bins.
+Scoring the training frame itself (same columns, index and values; an equal copy counts) returns the stored training scores. Scoring any other frame, even one with the same shape and index, adds that frame’s bin counts to \(n_k\) before step 5, then applies the one-hot encoder that was fitted on the training bins.
 
 ## Explanations
 

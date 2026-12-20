@@ -100,3 +100,6 @@ y_pred = model.fit_predict(X_train)
 ### Bug fix
 - `Discretize.transform` now applies the same integer labels as `fit` when `make_labels=True`. Before, new data was labelled with intervals and never matched the fitted levels.
 - `Explainer.get_explanation` returned extra rows when the data had an index other than `0..n-1`. Explanations are now aligned by position.
+- `BHAD.score_samples`, `decision_function` and `predict` returned the stored training scores for any frame with the same shape and index as the training frame, e.g. a test set as long as the training set with a default index. A frame now counts as training data only if its columns, index and values are equal to the training frame.
+- `BHAD.fit`, `BHAD.score_samples` and `Discretize.fit` / `transform` reset the index of the caller's DataFrame in place when it did not start at 0. The input frame is no longer modified; as before, the results (scores, binned data, explanations) get the index `0..n-1` in that case.
+- `Discretize.transform` returned the training bins for any frame with the training shape and index. It now does so only for data equal to the training data and bins everything else.
