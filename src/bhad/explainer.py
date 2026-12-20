@@ -1,14 +1,11 @@
-from collections import defaultdict
 from typing import List, Tuple, Type
-from math import isnan
 from copy import deepcopy
 import numpy as np
 import pandas as pd
 from statsmodels.distributions.empirical_distribution import ECDF
 from sklearn.utils.validation import check_is_fitted
-from tqdm.auto import tqdm
 from bhad.model import BHAD
-from bhad.utils import Discretize, timer, paste
+from bhad.utils import Discretize, timer
 
 
 class Explainer:
@@ -107,69 +104,65 @@ class Explainer:
             )
         return feat_info, modes, cdfs
 
-    def _make_explanation_string(
-        self, names_i: List[str], values_i: List[float]
-    ) -> List[str]:
+    def _format_cells(
+        self, name: str, values: np.ndarray, selected: np.ndarray
+    ) -> np.ndarray:
         """
-        Create local explanation as a string with most relevant features per obseravtion.
-        State their relative position in the respective marginal density/mass function.
+        Format the explanation text of every selected cell of one feature.
 
-        Args:
-            names_i (List[str]): _description_
-            values_i (List[float]): _description_
+        The text has the form ``"<name> (<reference>): <value>"``, where the
+        reference is the cumulative percentage (numeric features) or the
+        relative frequency of the level (categorical features) in the train set.
 
-        Returns:
-            List[str]: Features in the order of rel. importance for obs. i (starting with most important)
+        Parameters
+        ----------
+        name : str
+            Name of the feature.
+        values : np.ndarray of shape (n,)
+            Original (not binned) values of the feature, one per observation.
+        selected : np.ndarray of shape (n,), dtype bool
+            Observations for which text is needed; all other cells stay ``None``.
+
+        Returns
+        -------
+        np.ndarray of shape (n,), dtype object
+            Text per observation, ``None`` where ``selected`` is False. Numeric
+            cells holding NaN (or no number) have no text and stay ``None``.
         """
-        # Convert techy names to human friendly names
-        # ---------------------------------------------------
-        tec2biz = defaultdict(
-            str, {names: names for names in self.disc.df_orig_.columns}
-        )  # here both are the same; but can be easily modified
-        names, values = [], []
-        for name, val in zip(names_i, values_i):
+        out = np.full(len(values), None, dtype=object)
+        rows = np.flatnonzero(selected)
+        if rows.size == 0:
+            return out
 
-            # Numeric features:
-            # -------------------
-            if name in self.avf.numeric_features_:
-                # filter out individual numeric values with NaNs from individual explanation
-                if isinstance(val, (int, float)) and ~(isnan(val) | np.isnan(val)):
-                    ecdf = self.cdfs_[name]
-                    # Evaluate 1D estimated cdf step function:
-                    try:
-                        names.append(
-                            tec2biz[name]
-                            + " (Cumul.perc.: "
-                            + str(round(ecdf(val), 3))
-                            + ")"
-                        )
-                    except Exception as ex:
-                        print(ex)
-                        names.append(
-                            name + " (Cumul.perc.: " + str(round(ecdf(val), 3)) + ")"
-                        )
-                    values.append(str(round(val, 2)))
-
-            # Categorical features:
-            # -----------------------
-            elif name in self.avf.cat_features_:
-                search_index = np.array(self.feature_distr_[name].index.tolist())
-                comp = str(val) == search_index
-                # If no matching level has been found use 'Others' category and its pr.mass:
-                if not any(comp):
-                    comp_aux = self.avf.enc_.oos_token_ == search_index
-                    row = np.where(comp_aux)[0][0]
-                else:
-                    row = np.where(comp)[0][0]
-                # pmf = self.feature_distr_[name].iloc[row,:].pmf
-                # names.append(tec2biz[name]+' (Perc.: '+str(round(pmf,3))+')')
-
-                pmf = self.feature_distr_[name].iloc[row, :].pmf
-                names.append(tec2biz[name] + " (Perc.: " + str(round(pmf, 3)) + ")")
-                values.append(val)
-            else:
-                print(name, "neither numeric nor categorical!")
-        return paste(names, values, sep=": ", collapse="\n")
+        if name in self.avf.numeric_features_:
+            x = pd.to_numeric(pd.Series(values[rows]), errors="coerce").to_numpy(float)
+            ok = ~np.isnan(x)
+            rows, x = rows[ok], x[ok]
+            # Mimic round() on the scalars the values had before: numpy floats
+            # round with numpy, python floats with python (differ on ties).
+            cum = np.round(self.cdfs_[name](x), 3).tolist()
+            vals = (
+                np.round(x, 2).tolist()
+                if values.dtype != object
+                else [round(v, 2) for v in x.tolist()]
+            )
+            out[rows] = [f"{name} (Cumul.perc.: {c}): {v}" for c, v in zip(cum, vals)]
+        elif name in self.avf.cat_features_:
+            pmf = self.feature_distr_[name]["pmf"]
+            # first match wins, as with a linear search over the levels
+            pmf_by_level = dict(zip(pmf.index[::-1], pmf.to_numpy()[::-1]))
+            oos_pmf = pmf_by_level.get(self.avf.enc_.oos_token_)
+            levels = [str(v) for v in values[rows]]
+            codes, uniques = pd.factorize(np.array(levels, dtype=object))
+            texts = np.empty(len(uniques), dtype=object)
+            for k, level in enumerate(uniques):
+                # unseen level -> use the mass of the 'Others' category
+                p = pmf_by_level.get(level, oos_pmf)
+                texts[k] = f"{name} (Perc.: {round(np.float64(p), 3)}): {level}"
+            out[rows] = texts[codes]
+        else:
+            print(name, "neither numeric nor categorical!")
+        return out
 
     # @timer
     def get_explanation(
@@ -225,8 +218,6 @@ class Explainer:
         nz_freq = self.avf.f_mat[index_row, index_col].reshape(
             n, -1
         )  # non-zero frequencies
-        ac = np.array(self.avf.df_.columns.tolist())  # feature names
-        names = np.tile(ac, (n, 1))
         i = np.arange(len(nz_freq))[:, np.newaxis]  # set new x-axis
         j = np.argsort(nz_freq, axis=1)  # sort freq. per row and return indices
         nz = pd.DataFrame(
@@ -290,29 +281,28 @@ class Explainer:
 
                 df_filter[:, z] = df_relfreq[col].values <= self.expl_thresholds[z]
 
+        # Keep, per observation, the nof_feat_expl most relevant flagged features
+        # (relevance = ascending frequency, i.e. the order given by j).
         df_filter_twist = df_filter[i, j]  # sorted filter of 'relevance'
-        df_orig_twist = df_orig.values[i, j]  # sorted orig. values
-        orig_names_twist = names[i, j]  # sorted names
+        keep_twist = df_filter_twist & (
+            np.cumsum(df_filter_twist, axis=1) <= nof_feat_expl
+        )
+        keep = np.zeros_like(keep_twist)
+        np.put_along_axis(keep, j, keep_twist, axis=1)  # back to column order
 
-        # Over all observation (rows) in df:
-        # --------------------------------------
-        for obs in tqdm(range(n)):
-            names_i = orig_names_twist[obs, df_filter_twist[obs, :]].tolist()
-            values_i = df_orig_twist[obs, df_filter_twist[obs, :]].tolist()
-            assert len(names_i) == len(
-                values_i
-            ), "Lengths of lists names_i and values_i do not match!"
-            values_str = list(map(str, values_i))
+        # Format only the kept cells, one feature (column) at a time.
+        cell_text = np.full((n, len(cols)), None, dtype=object)
+        df_values = df_orig.values
+        for z, col in enumerate(cols):
+            cell_text[:, z] = self._format_cells(col, df_values[:, z], keep[:, z])
+        text_twist = cell_text[i, j]  # sorted like the features
 
-            if len(names_i) > nof_feat_expl:
-                names_i = names_i[:nof_feat_expl]
-                values_str = values_str[:nof_feat_expl]
-            if len(names_i) * len(values_str) > 0:
-                df_orig.loc[obs, "explanation"] = self._make_explanation_string(
-                    names_i, values_i
-                )
-            else:
-                df_orig.loc[obs, "explanation"] = None
+        explanation = np.full(n, None, dtype=object)
+        for obs in np.flatnonzero(keep_twist.any(axis=1)).tolist():
+            parts = [t for t in text_twist[obs, keep_twist[obs]] if t is not None]
+            if parts:
+                explanation[obs] = "\n".join(parts)
+        df_orig["explanation"] = explanation
         if append:
             return df_orig
         else:
