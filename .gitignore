@@ -68,9 +68,6 @@ instance/
 # Scrapy stuff:
 .scrapy
 
-# Sphinx documentation
-docs/_build/
-
 # PyBuilder
 .pybuilder/
 target/
@@ -161,6 +158,3 @@ cython_debug/
 
 .DS_Store
 uv.lock
-
-# ignore sphinx build directory
-docs/build/

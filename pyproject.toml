@@ -44,13 +44,15 @@ dev = [
   "ipykernel",
   "pytest",
   "pytest-cov",
-  "sphinx",
-  "sphinx_rtd_theme",
-  "myst-parser",
   "black",
   "isort",
   "mypy",
-  "nbsphinx",
+]
+docs = [
+  "mkdocs>=1.6.0",
+  "mkdocs-material>=9.5",
+  "pymdown-extensions>=10.21.2",
+  "mkdocstrings[python]>=1.0.8",
 ]
 
 [tool.setuptools]

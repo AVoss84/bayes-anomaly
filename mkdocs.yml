@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=https://squidfunk.github.io/mkdocs-material/schema.json
+site_name: BHAD
+site_description: Bayesian Histogram-based Anomaly Detection
+site_url: https://avoss84.github.io/bayes-anomaly/
+copyright: Copyright 2026 Alexander Vosseler
+
+docs_dir: docs
+site_dir: site
+
+repo_name: bayes-anomaly
+repo_url: https://github.com/AVoss84/bayes-anomaly
+
+exclude_docs: |
+  superpowers/**
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.expand
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - admonition
+  - pymdownx.details
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          load_external_modules: true
+          options:
+            docstring_style: auto
+            show_source: false
+            show_root_heading: true
+            merge_init_into_class: true
+            preload_modules:
+              - sklearn.base
+            filters:
+              - "!^_[^_]"
+
+nav:
+  - Home: index.md
+  - Algorithm: algorithm.md
+  - Installation: installation.md
+  - Quick start: quickstart.md
+  - Examples:
+      - Toy data: examples/toy.md
+      - Titanic: examples/titanic.md
+  - API reference:
+      - BHAD: api/model.md
+      - Explainer: api/explainer.md
+      - Utilities: api/utils.md
