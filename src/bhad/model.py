@@ -169,12 +169,20 @@ class BHAD(BaseEstimator, OutlierMixin):
         return self._dense(self.active_columns_, self.log_pred_[self.active_columns_])
 
     def _is_same_data(self, X1: pd.DataFrame, X2: pd.DataFrame) -> bool:
-        """Fast check if two DataFrames are the same (by shape and index)."""
-        if X1.shape != X2.shape:
-            return False
-        if not X1.index.equals(X2.index):
-            return False
-        return True
+        """Tell whether two frames hold the same data.
+
+        Parameters
+        ----------
+        X1, X2 : pandas.DataFrame
+            Frames to compare.
+
+        Returns
+        -------
+        bool
+            True if columns, index and all values are equal (missing values at
+            the same places count as equal), False otherwise.
+        """
+        return X1.shape == X2.shape and X1.equals(X2)
 
     def _fast_bhad(self, X: pd.DataFrame) -> pd.DataFrame:
         """
