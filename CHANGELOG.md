@@ -87,7 +87,10 @@ model = BHAD(contamination=0.01, nbins=None)
 y_pred = model.fit_predict(X_train)
 ```
 
-## [Unreleased]
+## [0.3.0] - 2026-12-20
+
+Faster fitting, scoring and explanations with the same results and API; see below. The documentation moved from Sphinx to MkDocs.
+
 ### Changed
 - Much faster bin-count selection (`nbins=None`). The marginal likelihood of all candidate bin counts is computed from one sorted copy of each feature instead of one histogram per candidate, and the prior over the number of bins is evaluated as one array operation. Scores, thresholds and bin labels are unchanged. Fitting 100,000 rows with 10 numeric features drops from about 24 s to about 2 s.
 - New helpers in `bhad.utils`: `log_marglike_nbins_grid`, `log_marginal_prior_nbins` and `bin_values`.
@@ -98,6 +101,7 @@ y_pred = model.fit_predict(X_train)
 - `Explainer.get_explanation` reads `BHAD.level_counts` instead of searching the dense `f_mat` for non-zero entries.
 
 ### Bug fix
+- `Discretize.fit` (and `BHAD` with `make_labels=True`) failed with an `AttributeError` on current pandas.
 - `Discretize.transform` now applies the same integer labels as `fit` when `make_labels=True`. Before, new data was labelled with intervals and never matched the fitted levels.
 - `Explainer.get_explanation` returned extra rows when the data had an index other than `0..n-1`. Explanations are now aligned by position.
 - `BHAD.score_samples`, `decision_function` and `predict` returned the stored training scores for any frame with the same shape and index as the training frame, e.g. a test set as long as the training set with a default index. A frame now counts as training data only if its columns, index and values are equal to the training frame.
