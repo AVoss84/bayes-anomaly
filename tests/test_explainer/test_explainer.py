@@ -1,3 +1,5 @@
+import re
+
 import pytest
 import numpy as np
 import pandas as pd
@@ -241,3 +243,106 @@ class TestExplainerGetExplanation:
         explainer = Explainer(model, disc, verbose=False)
         with pytest.raises(AssertionError, match="Fit explainer first"):
             explainer.get_explanation()
+
+
+@pytest.fixture
+def fitted_mixed_model() -> tuple:
+    """Fit BHAD on numeric and categorical columns together.
+
+    Returns
+    -------
+    tuple
+        The fitted model, its discretizer, and the training frame.
+    """
+    rng = np.random.default_rng(0)
+    data = pd.DataFrame(
+        {
+            "amount": rng.standard_t(3, size=300),
+            "value": rng.standard_t(3, size=300),
+            "color": rng.choice(
+                ["red", "blue", "green"], size=300, p=[0.8, 0.15, 0.05]
+            ),
+        }
+    )
+    model = BHAD(
+        num_features=["amount", "value"],
+        cat_features=["color"],
+        verbose=False,
+    ).fit(data)
+    return model, model._discretizer, data
+
+
+class TestExplanationText:
+    """Shape of the explanation text and of the returned frame."""
+
+    def test_mixed_lines_have_the_documented_format(
+        self, fitted_mixed_model: tuple
+    ) -> None:
+        """Numeric lines show the cumulative percentage, categorical the share.
+
+        Parameters
+        ----------
+        fitted_mixed_model :
+            Fitted BHAD model, discretizer, and the mixed frame.
+        """
+        model, disc, _ = fitted_mixed_model
+        explainer = Explainer(model, disc, verbose=False).fit()
+        result = explainer.get_explanation(
+            nof_feat_expl=3, thresholds=[0.5, 0.5, 0.5], append=False
+        )
+        lines = "\n".join(result.dropna()).split("\n")
+        numeric = r"(amount|value) \(Cumul\.perc\.: [01](\.\d+)?\): -?\d+(\.\d+)?"
+        categorical = r"color \(Perc\.: 0\.\d+\): (red|blue|green)"
+        assert len(lines) > 0
+        for line in lines:
+            assert re.fullmatch(f"{numeric}|{categorical}", line), line
+
+    def test_nof_feat_expl_limits_lines_per_observation(
+        self, fitted_mixed_model: tuple
+    ) -> None:
+        """No observation gets more lines than ``nof_feat_expl``.
+
+        Parameters
+        ----------
+        fitted_mixed_model :
+            Fitted BHAD model, discretizer, and the mixed frame.
+        """
+        model, disc, _ = fitted_mixed_model
+        explainer = Explainer(model, disc, verbose=False).fit()
+        result = explainer.get_explanation(
+            nof_feat_expl=2, thresholds=[0.9, 0.9, 1.0], append=False
+        )
+        assert result.dropna().str.count("\n").max() == 1
+
+    def test_observation_without_flagged_feature_has_no_explanation(
+        self, fitted_numeric_model: tuple
+    ) -> None:
+        """With a zero threshold no numeric value is a tail value, so no text.
+
+        Parameters
+        ----------
+        fitted_numeric_model :
+            Fitted BHAD model, discretizer, and the numeric frame.
+        """
+        model, disc, _ = fitted_numeric_model
+        explainer = Explainer(model, disc, verbose=False).fit()
+        result = explainer.get_explanation(thresholds=[0.0, 0.0], append=False)
+        assert result.isna().all()
+
+    def test_non_default_index_keeps_one_row_per_observation(
+        self, fitted_mixed_model: tuple
+    ) -> None:
+        """The explanation is aligned by position, not by index label.
+
+        Parameters
+        ----------
+        fitted_mixed_model :
+            Fitted BHAD model, discretizer, and the mixed frame.
+        """
+        model, disc, data = fitted_mixed_model
+        disc.df_orig.index = np.arange(len(data)) + 100
+        explainer = Explainer(model, disc, verbose=False).fit()
+        result = explainer.get_explanation(append=True)
+        assert len(result) == len(data)
+        assert result.index.tolist() == (np.arange(len(data)) + 100).tolist()
+        assert result["explanation"].notna().any()

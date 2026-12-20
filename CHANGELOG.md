@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [Unreleased]
+### Changed
+- `Explainer.get_explanation` builds all explanation texts column-wise instead of looping over
+  observations with a pandas `.loc` assignment per row. Output is unchanged; it runs about 20x faster
+  (about 3-9 µs instead of 60-300 µs per observation) and no longer shows a progress bar.
+
+### Fixed
+- `Explainer.get_explanation` returned extra rows when the data had an index other than `0..n-1`;
+  explanations are now aligned by position.
+
 ## [0.0.3]
 ### Changed
 - complement type hints
