@@ -11,7 +11,7 @@ A Python implementation of the **Bayesian Histogram-based Anomaly Detection (BHA
 
 ## Overview
 
-BHAD is an explainable anomaly detection method that leverages Bayesian inference and histogram-based modeling to identify outliers in high-dimensional datasets. The algorithm provides both global and local explainability due to its linear structure, making it particularly valuable for applications requiring interpretable results.
+BHAD is an explainable anomaly detection method that leverages Bayesian inference and histogram-based modeling to identify outliers in high-dimensional datasets. The algorithm provides both global and local explainability due to its linear structure, making it particularly valuable for applications requiring interpretable results. For the algorithm, usage examples, and the API reference, see the [documentation](https://avoss84.github.io/bayes-anomaly/).
 
 ### Key Features
 
@@ -24,8 +24,6 @@ BHAD is an explainable anomaly detection method that leverages Bayesian inferenc
 ## Installation
 
 ### Using uv
-
-Install package via [uv](https://github.com/astral-sh/uv):
 
 ```bash
 uv venv --python 3.12
@@ -58,12 +56,6 @@ model = BHAD(contamination=0.01, nbins=None, verbose=False)
 anomaly_labels = model.fit_predict(X)        # Returns -1 for outliers, 1 for inliers
 anomaly_scores = model.decision_function(X)
 ```
-
-## Documentation
-
-For the algorithm, usage examples, and the API reference, see the [documentation](https://avoss84.github.io/bayes-anomaly/).
-
-`make list` shows the available commands. Preview the site locally with `make docs-serve` at <http://127.0.0.1:8001/bayes-anomaly/>. `make docs-build` writes the static site to `./site`.
 
 ## Examples
 
