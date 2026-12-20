@@ -146,30 +146,14 @@ class Discretize(BaseEstimator, TransformerMixin):
         Returns:
             Dict[int, float]: grid of number of bin values with log-pmf values
         """
+        ms = np.arange(1, self.prior_max_M)
+
         # 'Integrate out' out hyperparameter gamma from joint prior via Simpson's rule:
-        log_marg_prior_nbins = {
-            m: np.log(
-                1e-10
-                + simpson(
-                    np.array(
-                        [
-                            geometric_prior(
-                                M=m, gamma=g, max_M=self.prior_max_M, log=False
-                            )
-                            for g in self.gamma_grid
-                        ]
-                    ),
-                    self.gamma_grid,
-                )
-            )
-            for m in range(1, self.prior_max_M, 1)
-        }
+        log_marg_prior = log_marginal_prior_nbins(ms, self.gamma_grid, self.prior_max_M)
 
         # Evaluate log posterior prob. measure of number of bins (over grid of supported values):
-        return {
-            m: log_marg_prior_nbins[m] + log_marglike_nbins(M=m, y=feature_values)
-            for m in range(1, self.prior_max_M, 1)
-        }
+        log_post = log_marg_prior + log_marglike_nbins_grid(feature_values, ms)
+        return dict(zip(ms.tolist(), log_post.tolist()))
 
     # @timer
     def fit(self, X: pd.DataFrame) -> "Discretize":
@@ -286,12 +270,10 @@ class Discretize(BaseEstimator, TransformerMixin):
             assert (self.nbins + 1) == len(set(my_bins)), (
                 "Your created bins in " + str(col) + " are not unique my_bins!"
             )
-            x = pd.cut(v, bins=my_bins, duplicates="drop", include_lowest=True)
-            if self.make_labels:
-                x = x.rename_categories(
-                    [str(i) for i in np.arange(1, len(bs) + 1)]
-                )  # set integer labels
-            df_new[col] = x.astype(object)
+            labels = (
+                [str(i) for i in range(1, len(bs) + 1)] if self.make_labels else None
+            )  # integer labels instead of intervals
+            df_new[col] = bin_values(v, my_bins, labels=labels)
             # self.counts_binned[col] = df_new[col].value_counts()
             if self.nof_bins is not None:
                 self.nbins = (
@@ -350,11 +332,13 @@ class Discretize(BaseEstimator, TransformerMixin):
             bin_intervals = self.save_binnings_[col]
             values = df_new[col].values
 
-            # Use pd.cut with the pre-defined bins for vectorized binning
-            binned = pd.cut(
-                values, bins=bin_intervals, duplicates="drop", include_lowest=True
+            # Same labels as in fit, including integer labels if make_labels was set
+            labels = (
+                [str(i) for i in range(1, len(bin_intervals) + 1)]
+                if self.make_labels_
+                else None
             )
-            df_new[col] = binned.astype(object)
+            df_new[col] = bin_values(values, bin_intervals, labels=labels)
 
         return df_new
 
@@ -420,6 +404,119 @@ def log_marglike_nbins(M: int, y: np.array) -> float:
         + np.sum(loggamma(counts + 1 / 2))
     )
     return post_M
+
+
+def bin_values(
+    values: np.ndarray,
+    bins: pd.IntervalIndex,
+    labels: Optional[List[str]] = None,
+) -> np.ndarray:
+    """Assign each value to its bin and return the bin label.
+
+    Gives the labels ``pd.cut(values, bins).astype(object)`` would give for
+    contiguous, left-closed intervals, without building an interval lookup
+    table or one new ``Interval`` object per observation. Each bin's label
+    object is created once and reused.
+
+    Parameters
+    ----------
+    values : numpy.ndarray
+        Numeric values to bin. NaN, and values outside every interval, get NaN.
+    bins : pandas.IntervalIndex
+        Contiguous, left-closed intervals sorted in ascending order.
+    labels : list of str, optional
+        One label per interval. The intervals themselves are used by default.
+
+    Returns
+    -------
+    numpy.ndarray
+        Object array with the label of each value, shaped like ``values``.
+    """
+    values = np.asarray(values, dtype=float)
+    lefts = bins.left.to_numpy()
+    rights = bins.right.to_numpy()
+
+    codes = np.searchsorted(lefts, values, side="right") - 1
+    safe = np.clip(codes, 0, None)
+    inside = (codes >= 0) & (values < rights[safe])  # False for NaN
+
+    pool = np.empty(len(bins), dtype=object)
+    for i, label in enumerate(bins if labels is None else labels):
+        pool[i] = label
+    out = pool[safe]
+    out[~inside] = np.nan
+    return out
+
+
+def log_marglike_nbins_grid(y: np.ndarray, ms: np.ndarray) -> np.ndarray:
+    """Log marginal likelihood of the number of bins for many candidates at once.
+
+    Gives the same values as calling :func:`log_marglike_nbins` once per
+    candidate, but sorts the sample a single time. The count in each bin is
+    then the difference of two binary-search positions instead of a new
+    histogram pass over all observations.
+
+    Parameters
+    ----------
+    y : numpy.ndarray
+        Univariate sample. It is not modified.
+    ms : numpy.ndarray
+        Candidate numbers of equal-width bins, each at least 1.
+
+    Returns
+    -------
+    numpy.ndarray
+        One log marginal likelihood per entry of ``ms``.
+    """
+    sorted_y = np.sort(np.asarray(y, dtype=float))
+    n = sorted_y.size
+    lo, hi = sorted_y[0], sorted_y[-1]
+    ms = np.asarray(ms)
+
+    count_term = np.empty(ms.size)
+    for i, m in enumerate(ms):
+        edges = np.linspace(lo, hi, int(m) + 1)
+        # Number of observations below each edge; the top edge is closed.
+        positions = np.searchsorted(sorted_y, edges, side="left")
+        positions[0], positions[-1] = 0, n
+        count_term[i] = np.sum(loggamma(np.diff(positions) + 1 / 2))
+
+    return (
+        n * np.log(ms)
+        + loggamma(ms / 2)
+        - ms * loggamma(1 / 2)
+        - loggamma(n + ms / 2)
+        + count_term
+    )
+
+
+def log_marginal_prior_nbins(
+    ms: np.ndarray, gamma_grid: np.ndarray, max_M: int
+) -> np.ndarray:
+    """Log prior of the number of bins with the geometric parameter integrated out.
+
+    Evaluates :func:`geometric_prior` for every candidate and every value of
+    ``gamma_grid`` in one array operation, and integrates over ``gamma_grid``
+    with Simpson's rule.
+
+    Parameters
+    ----------
+    ms : numpy.ndarray
+        Candidate numbers of bins.
+    gamma_grid : numpy.ndarray
+        Grid of values in (0, 1) for the geometric hyperparameter.
+    max_M : int
+        Largest number of bins the prior supports.
+
+    Returns
+    -------
+    numpy.ndarray
+        One log prior probability per entry of ``ms``.
+    """
+    g = np.asarray(gamma_grid)[np.newaxis, :]
+    m = np.asarray(ms)[:, np.newaxis]
+    density = (1 - g) / (1 - g**max_M) * g**m
+    return np.log(1e-10 + simpson(density, x=gamma_grid, axis=1))
 
 
 def exp_normalize(x: np.array) -> np.array:
