@@ -182,7 +182,7 @@ class BHAD(BaseEstimator, OutlierMixin):
             True if columns, index and all values are equal (missing values at
             the same places count as equal), False otherwise.
         """
-        return X1.shape == X2.shape and X1.equals(X2)
+        return X1.equals(X2)
 
     def _fast_bhad(self, X: pd.DataFrame) -> pd.DataFrame:
         """
