@@ -3,7 +3,6 @@ from functools import wraps
 from typing import List, Tuple, Dict, Any, Optional, Union
 import numpy as np
 import pandas as pd
-from pandas.api.types import CategoricalDtype
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.utils.validation import check_is_fitted
 from scipy.special import loggamma
@@ -783,9 +782,21 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
         **kwargs,
     ):
         """
-        One-hot encoder that handles out-of-sample levels of categorical variables
-        Args:
-            oos_token (str, optional): [description]. Defaults to 'OTHERS'.
+        One-hot encoder that handles out-of-sample levels of categorical variables.
+
+        Parameters
+        ----------
+        exclude_columns : list of str, optional
+            Columns of the input that are not encoded.
+        prefix_sep : str, optional
+            Separator between feature name and level in the dummy column names.
+        oos_token : str, optional
+            Name of the bucket that collects levels not seen in ``fit``.
+        verbose : bool, optional
+            Print progress information.
+        **kwargs
+            Ignored. Kept for backwards compatibility; they used to be passed on
+            to ``pandas.get_dummies``.
         """
         super(onehot_encoder, self).__init__()
         self.oos_token_ = oos_token
@@ -800,102 +811,151 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
     def __repr__(self):
         return f"onehot_encoder(exclude_columns = {self.exclude_col}, prefix_sep = {self.prefix_sep_}, oos_token = {self.oos_token_}, verbose = {self.verbose})"
 
-    # @timer
     def fit(self, X: pd.DataFrame) -> "onehot_encoder":
+        """Learn the levels of every column and encode the training data.
 
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Categorical (or discretized) training data. Missing values are not
+            allowed.
+
+        Returns
+        -------
+        onehot_encoder
+            The fitted encoder. ``column_indices_`` holds, for each training row
+            and column, the index of the one-hot column that is 1.
+
+        Raises
+        ------
+        ValueError
+            If a column contains missing values.
+        """
         self.selected_col = X.columns[~X.columns.isin(self.exclude_col)]
         if self.exclude_col:
             print("Features", self.exclude_col, "excluded.")
-        df = X[self.selected_col].copy()
-        df.columns = [str(c) for c in df.columns]  # force columns to strings
+        df = X[self.selected_col]
 
-        for z, var in enumerate(df.columns):  # loop over columns
-            self.unique_categories_[var] = df[var].unique().tolist()
-            # Add 'Unknown/Others' bucket to levels for unseen levels:
-            df[var] = df[var].astype(
-                CategoricalDtype(self.unique_categories_[var] + [self.oos_token_])
-            )  # add unknown catgory for out of sample levels
-            one = pd.get_dummies(
-                df[var], prefix_sep=self.prefix_sep_, prefix=var, **self.kwargs
-            )
-            if z > 0:
-                dummy = pd.concat([dummy, one], axis=1, sort=False)
-            else:
-                dummy = one.copy()
+        self.columns_ = []  # all final column names of the dummy matrix
+        self.unique_categories_, self.value2name_ = dict(), dict()
+        indices = np.empty(df.shape, dtype=np.int32)
+        for z, var in enumerate(str(c) for c in df.columns):
+            codes, uniques = pd.factorize(
+                df.iloc[:, z]
+            )  # levels in order of appearance
+            if (codes < 0).any():
+                raise ValueError(f"Column {var!r} contains missing values.")
+            levels = uniques.tolist()
+            self.unique_categories_[var] = levels
+            indices[:, z] = codes + len(self.columns_)
+            # Add 'Unknown/Others' bucket for out of sample levels; it is left
+            # out of value2name_ for consistency
+            names = [
+                f"{var}{self.prefix_sep_}{level}"
+                for level in levels + [self.oos_token_]
+            ]
+            self.columns_ += names
+            self.value2name_[var] = dict(zip(levels, names[:-1]))
 
-            # Leave out the 'OTHERS'/oos_token_ buckets here for consistency:
-            self.value2name_[var] = {
-                level_orig: dummy_name
-                for level_orig, dummy_name in zip(
-                    self.unique_categories_[var], list(one.columns)[:-1]
-                )
-            }
-
-        self.dummyX_ = csr_matrix(
-            dummy.values
-        )  # Store as sparse matrix for consistency
-        self.columns_ = list(
-            dummy.columns
-        )  # all final column names in sparse dummy matrix
         self.names2index_ = {
             dummy_names: z for z, dummy_names in enumerate(self.columns_)
         }
-        self.X_ = df
+        self.column_indices_ = indices
+        self.training_index_ = df.index
         return self
 
-    # @timer
+    @property
+    def X_(self) -> pd.DataFrame:
+        """Training data with categorical columns (incl. the 'Others' level), built on access."""
+        columns = {}
+        for z, (var, levels) in enumerate(self.unique_categories_.items()):
+            oos_index = self.names2index_[var + self.prefix_sep_ + self.oos_token_]
+            columns[var] = pd.Categorical.from_codes(
+                self.column_indices_[:, z] - (oos_index - len(levels)),
+                categories=levels + [self.oos_token_],
+            )
+        return pd.DataFrame(columns, index=self.training_index_)
+
+    @property
+    def dummyX_(self) -> csr_matrix:
+        """Sparse (bool) one-hot matrix of the training data, built on access."""
+        return self._to_sparse(self.column_indices_, dtype=bool)
+
+    def _to_sparse(self, indices: np.ndarray, dtype: type = np.float64) -> csr_matrix:
+        """Turn column indices (one per row and feature) into a sparse matrix.
+
+        Parameters
+        ----------
+        indices : np.ndarray of shape (n_rows, n_features)
+            Index of the one-hot column that is 1, per row and feature.
+        dtype : type, optional
+            Data type of the stored ones.
+
+        Returns
+        -------
+        scipy.sparse.csr_matrix of shape (n_rows, n_dummy_columns)
+            One-hot matrix with ``n_features`` ones per row.
+        """
+        n_rows, n_features = indices.shape
+        return csr_matrix(
+            (
+                np.ones(indices.size, dtype=dtype),
+                indices.ravel(),
+                np.arange(0, indices.size + 1, n_features),
+            ),
+            shape=(n_rows, len(self.columns_)),
+        )
+
+    def transform_indices(self, X: pd.DataFrame) -> np.ndarray:
+        """Map every value to the index of its one-hot column.
+
+        Levels not seen in ``fit`` (and missing values) go to the 'Others'
+        column of their feature. Costs ``O(n_rows * n_features)``, independent
+        of the number of levels.
+
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Discretized/binned input data with the columns used in ``fit``.
+
+        Returns
+        -------
+        np.ndarray of shape (n_rows, n_features), dtype int32
+            Index of the one-hot column that is 1, per row and feature.
+        """
+        check_is_fitted(self)
+        self.selected_col = X.columns[~X.columns.isin(self.exclude_col)]
+        df = X[self.selected_col]
+        out = np.empty(df.shape, dtype=np.int32)
+        for z, var in enumerate(str(c) for c in df.columns):
+            oos_index = self.names2index_[var + self.prefix_sep_ + self.oos_token_]
+            lookup = {
+                level: self.names2index_[name]
+                for level, name in self.value2name_[var].items()
+            }
+            codes, uniques = pd.factorize(df.iloc[:, z])
+            # one lookup per distinct value; the last entry serves code -1 (missing)
+            table = np.array(
+                [lookup.get(u, oos_index) for u in uniques] + [oos_index],
+                dtype=np.int32,
+            )
+            out[:, z] = table[codes]
+        return out
+
     def transform(self, X: pd.DataFrame) -> csr_matrix:
         """Map X values to respective bins and encode as one-hot
 
-        Args:
-            X (pd.DataFrame): Discretized/Binned input dataframe
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Discretized/binned input dataframe.
 
-        Returns:
-            csr_matrix: Dummy/One-hot matrix
+        Returns
+        -------
+        scipy.sparse.csr_matrix
+            Dummy/One-hot matrix.
         """
-        check_is_fitted(self)  # Check if fit had been called
-
-        self.selected_col = X.columns[~X.columns.isin(self.exclude_col)]
-
-        # If you already have it from fit then just output it
-        if hasattr(self, "X_") and self._is_same_data(X, self.X_):
-            return self.dummyX_
-
-        df = X[self.selected_col].copy()
-        df.columns = [str(c) for c in df.columns]  # force columns to strings
-        n_rows = df.shape[0]
-        n_cols = len(self.columns_)
-
-        # Pre-allocate arrays for sparse matrix construction
-        row_indices = []
-        col_indices = []
-
-        for col in df.columns:
-            raw_level_list = np.array(list(self.value2name_[col].keys()))
-            binned_values = df[col].values
-            oos_dummy_name = col + self.prefix_sep_ + self.oos_token_
-            oos_index = self.names2index_[oos_dummy_name]
-
-            # Vectorized lookup using numpy
-            mask = np.isin(binned_values, raw_level_list)
-
-            # Build lookup dict for this column
-            value_to_index = {
-                v: self.names2index_[self.value2name_[col][v]]
-                for v in self.value2name_[col]
-            }
-
-            # Vectorized index assignment
-            col_idx = np.full(n_rows, oos_index, dtype=np.int32)
-            for val, idx in value_to_index.items():
-                col_idx[binned_values == val] = idx
-
-            row_indices.extend(range(n_rows))
-            col_indices.extend(col_idx)
-
-        # Build sparse matrix directly
-        data = np.ones(len(row_indices), dtype=np.float64)
-        return csr_matrix((data, (row_indices, col_indices)), shape=(n_rows, n_cols))
+        return self._to_sparse(self.transform_indices(X))
 
     def _is_same_data(self, X1: pd.DataFrame, X2: pd.DataFrame) -> bool:
         """Fast check if two DataFrames are the same (by shape and index)."""

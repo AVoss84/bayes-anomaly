@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from statsmodels.distributions.empirical_distribution import ECDF
 from sklearn.utils.validation import check_is_fitted
+from tqdm.auto import tqdm
 from bhad.model import BHAD
 from bhad.utils import Discretize, timer
 
@@ -207,17 +208,14 @@ class Explainer:
             nof_feat_expl, 1
         )  # use at least one feature for explanation
         # -----------------------------
-        # Use statistics in f_mat
+        # Use the level counts
         # based on data in predict:
         # -----------------------------
-        n = self.avf.f_mat.shape[0]  # sample size current sample
-        n_ = self.avf.f_mat_.shape[
+        nz_freq = self.avf.level_counts  # frequency of each obs.' level per feature
+        n = nz_freq.shape[0]  # sample size current sample
+        n_ = self.avf.level_counts_.shape[
             0
         ]  # sample size train set; used to convert to rel. freq.
-        index_row, index_col = np.nonzero(self.avf.f_mat)
-        nz_freq = self.avf.f_mat[index_row, index_col].reshape(
-            n, -1
-        )  # non-zero frequencies
         i = np.arange(len(nz_freq))[:, np.newaxis]  # set new x-axis
         j = np.argsort(nz_freq, axis=1)  # sort freq. per row and return indices
         nz = pd.DataFrame(
@@ -236,10 +234,10 @@ class Explainer:
         avg_ranks = np.mean(ranks, axis=0)  # avg. rank per feature
 
         # List feat. in ascend. order of rel. importance
-        # Note this is currently based on actual value of f_mat
+        # Note this is currently based on the actual level counts
         # and hence which dataset has been used in the predict method of BHAD
         # In case you want this only (or additionally for the train set),
-        # use code above for self.avf.f_mat_ (=fit method)
+        # use self.avf.level_counts_ (=fit method)
         global_feat_imp = pd.DataFrame(
             avg_ranks, index=cols, columns=["avg ranks"]
         ).sort_values(by=["avg ranks"], ascending=False)
@@ -298,7 +296,10 @@ class Explainer:
         text_twist = cell_text[i, j]  # sorted like the features
 
         explanation = np.full(n, None, dtype=object)
-        for obs in np.flatnonzero(keep_twist.any(axis=1)).tolist():
+        has_text = keep_twist.any(axis=1).tolist()
+        for obs in tqdm(range(n)):
+            if not has_text[obs]:
+                continue
             parts = [t for t in text_twist[obs, keep_twist[obs]] if t is not None]
             if parts:
                 explanation[obs] = "\n".join(parts)
