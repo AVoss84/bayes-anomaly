@@ -11,6 +11,8 @@ from bhad.utils import (
     onehot_encoder,
     Discretize,
     timer,
+    mvt2mixture,
+    rbartsim,
 )
 
 
@@ -161,6 +163,20 @@ def test_onehot_encoder_get_feature_names() -> None:
     assert len(names) > 0
 
 
+def test_onehot_encoder_exclude_columns() -> None:
+    """Excluded columns are absent from the dummy names."""
+    df = pd.DataFrame(
+        {"color": ["red", "blue", "red"], "drop_me": ["a", "b", "a"]}
+    )
+    enc = onehot_encoder(
+        exclude_columns=["drop_me"], prefix_sep="__", verbose=False
+    )
+    enc.fit(df)
+    names = enc.get_feature_names_out()
+    assert names.tolist() == ["red", "blue", "OTHERS"]
+    assert "drop_me" not in enc.selected_col
+
+
 def test_discretize_transform_new_data() -> None:
     """Transform should apply fitted bins to new data."""
     np.random.seed(42)
@@ -192,6 +208,67 @@ def test_discretize_zero_variance() -> None:
     disc.fit(data)
     result = disc.transform(data)
     assert result.shape == data.shape
+
+
+def _mixture(k: int, seed: int, gaussian: bool) -> mvt2mixture:
+    """Build a two-component mixture generator.
+
+    Parameters
+    ----------
+    k :
+        Number of features.
+    seed :
+        Seed passed to the generator.
+    gaussian :
+        Draw a Gaussian mixture when ``True``, otherwise a Student-t mixture.
+
+    Returns
+    -------
+    mvt2mixture
+        Generator ready for ``draw``.
+    """
+    return mvt2mixture(
+        thetas={
+            "mean1": np.full(k, -1.0),
+            "mean2": np.full(k, 0.5),
+            "Sigma1": np.eye(k) * 0.4,
+            "Sigma2": np.eye(k) * 0.1,
+            "nu1": 3.0 * k,
+            "nu2": 3.0 * k,
+        },
+        seed=seed,
+        gaussian=gaussian,
+    )
+
+
+def test_mvt2mixture_draw_shape_and_seed() -> None:
+    """``draw`` returns a named frame and repeats when the seed is fixed."""
+    k = 3
+    first_y, first_x = _mixture(k, seed=7, gaussian=False).draw(
+        n_samples=400, k=k, p=0.2
+    )
+    second_y, second_x = _mixture(k, seed=7, gaussian=False).draw(
+        n_samples=400, k=k, p=0.2
+    )
+    assert first_x.shape == (400, k)
+    assert list(first_x.columns) == ["var0", "var1", "var2"]
+    assert abs(float(np.mean(first_y)) - 0.2) < 0.08
+    assert np.array_equal(first_y, second_y)
+    assert first_x.equals(second_x)
+
+    gauss_y, gauss_x = _mixture(k, seed=7, gaussian=True).draw(
+        n_samples=50, k=k, p=0.2
+    )
+    assert gauss_x.shape == (50, k)
+    assert set(np.unique(gauss_y)).issubset({0, 1})
+
+
+def test_rbartsim_returns_finite_draws() -> None:
+    """Accept-reject sampling returns a finite one-dimensional sample."""
+    draws = rbartsim(MCsim=200, seed=1, verbose=False)
+    assert draws.ndim == 1
+    assert len(draws) > 0
+    assert np.isfinite(draws).all()
 
 
 def test_timer_decorator() -> None:

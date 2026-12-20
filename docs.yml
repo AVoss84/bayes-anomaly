@@ -1,113 +1,27 @@
-# Documentation Build & Deployment Guide
-# ======================================
-# Step-by-step guide to create and deploy Sphinx docs to GitHub Pages
+# MkDocs build, preview, and publish
+# ===================================
 
-# Prerequisites:
-# - Python 3.12+
-# - uv package manager installed
-# - Dev dependencies installed: uv sync --group dev
+preview:
+  description: "Serve the site on this machine"
+  command: "make docs-serve"
+  url: "http://127.0.0.1:8001/bayes-anomaly/"
 
-# =============================================================================
-# OPTION 1: Automatic Deployment via GitHub Actions (Recommended)
-# =============================================================================
+build:
+  description: "Write the static site to ./site"
+  command: "make docs-build"
 
-steps_automatic:
-  1_push_to_branch:
-    description: "Push your changes to the 'docs' or 'main' branch"
-    commands:
-      - git add .
-      - git commit -m "Update documentation"
-      - git push
+publish:
+  description: "Push to main. .github/workflows/create_docs.yml builds the site and deploys ./site to the gh-pages branch."
+  manual: "Actions → Publish documentation → Run workflow"
+  url: "https://avoss84.github.io/bayes-anomaly/"
 
-  2_wait_for_action:
-    description: "The GitHub Action 'create_docs.yml' will automatically:"
-    actions:
-      - Install dependencies
-      - Copy notebooks to docs/source/notebooks/
-      - Build Sphinx documentation
-      - Push built HTML to gh-pages branch (via peaceiris/actions-gh-pages)
-
-  3_pages_deployment:
-    description: "After create_docs.yml succeeds, GitHub automatically triggers a 'pages-build-deployment' workflow"
-    details:
-      - "This is a built-in GitHub bot workflow"
-      - "It deploys the content from gh-pages branch to GitHub Pages"
-      - "You can monitor this at: https://github.com/AVoss84/bayes-anomaly/actions (look for 'pages-build-deployment')"
-
-  4_check_status:
-    description: "Monitor the workflow progress"
-    url: "https://github.com/AVoss84/bayes-anomaly/actions"
-
-  5_view_docs:
-    description: "Once complete, view your documentation at:"
-    url: "https://avoss84.github.io/bayes-anomaly/"
-
-# =============================================================================
-# OPTION 2: Manual Local Build & Deployment
-# =============================================================================
-
-steps_manual:
-  1_install_dependencies:
-    description: "Install dev dependencies with uv"
-    command: "uv sync --group dev"
-
-  2_copy_notebooks:
-    description: "Copy example notebooks to docs folder"
-    command: |
-      mkdir -p docs/source/notebooks
-      cp src/notebooks/*.ipynb docs/source/notebooks/
-
-  3_build_docs:
-    description: "Build the Sphinx HTML documentation"
-    command: "cd docs && uv run make html"
-    # Alternative: uv run sphinx-build docs/source docs/build/html
-
-  4_preview_locally:
-    description: "Preview the docs locally (optional)"
-    command: "open docs/build/html/index.html"
-    # Or start a local server:
-    # cd docs/build/html && python -m http.server 8000
-
-  5_deploy_to_gh_pages:
-    description: "Deploy to GitHub Pages manually"
-    commands:
-      - git checkout gh-pages
-      - rm -rf _images _sources _static notebooks *.html *.inv *.js .buildinfo .doctrees
-      - cp -r docs/build/html/* .
-      - touch .nojekyll
-      - git add -A
-      - git commit -m "Update documentation"
-      - git push
-      - git checkout docs  # Switch back to your working branch
-
-# =============================================================================
-# Useful Commands
-# =============================================================================
-
-useful_commands:
-  clean_build:
-    description: "Clean and rebuild documentation"
-    command: "cd docs && uv run make clean && uv run make html"
-
-  trigger_workflow_manually:
-    description: "Trigger the GitHub Action manually from the Actions tab"
-    url: "https://github.com/AVoss84/bayes-anomaly/actions/workflows/create_docs.yml"
-    note: "Click 'Run workflow' button"
-
-# =============================================================================
-# Project Structure
-# =============================================================================
-
-documentation_structure:
-  docs/source/:
-    - conf.py          # Sphinx configuration
-    - index.rst        # Main documentation index
-    - "*.rst"          # ReStructuredText source files
-    - "*.md"           # Markdown source files (via myst-parser)
-    - notebooks/       # Jupyter notebooks for examples
-
-  docs/build/html/:
-    description: "Generated HTML output (not committed to docs branch)"
-
-  gh-pages_branch:
-    description: "Contains only the built HTML files for GitHub Pages"
+pages:
+  - docs/index.md
+  - docs/algorithm.md
+  - docs/installation.md
+  - docs/quickstart.md
+  - docs/examples/toy.md
+  - docs/examples/titanic.md
+  - docs/api/model.md
+  - docs/api/explainer.md
+  - docs/api/utils.md

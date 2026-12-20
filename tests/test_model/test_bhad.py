@@ -155,6 +155,42 @@ class TestBHADPredict:
         scores = model.score_samples(new_data)
         assert len(scores) == 50
 
+    def test_score_samples_different_index_is_not_cached(
+        self, numeric_data: pd.DataFrame
+    ) -> None:
+        """A matching shape with a new index is scored again.
+
+        Parameters
+        ----------
+        numeric_data :
+            Training frame with a ``RangeIndex``.
+        """
+        model = BHAD(contamination=0.05, nbins=5, verbose=False)
+        model.fit(numeric_data)
+        cached = model.score_samples(numeric_data)
+        shifted = numeric_data.copy()
+        shifted.index = shifted.index + 1000
+        shifted = shifted + 50
+        scores = model.score_samples(shifted)
+        assert not np.allclose(scores.to_numpy(), cached.to_numpy())
+
+    def test_score_without_fitted_discretizer_raises(
+        self, categorical_data: pd.DataFrame
+    ) -> None:
+        """New numeric rows require a discretizer created during ``fit``.
+
+        Parameters
+        ----------
+        categorical_data :
+            Frame with no numeric columns, so fit stores no discretizer.
+        """
+        model = BHAD(nbins=4, verbose=False)
+        model.fit(categorical_data)
+        new_data = categorical_data.iloc[:1].copy()
+        new_data["amount"] = [1.0]
+        with pytest.raises(ValueError, match="Discretizer not fitted"):
+            model.score_samples(new_data)
+
 
 class TestBHADContamination:
     """Test that contamination parameter affects predictions."""

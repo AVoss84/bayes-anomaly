@@ -61,7 +61,9 @@ anomaly_scores = model.decision_function(X)
 
 ## Documentation
 
-For detailed usage examples, API reference, and tutorials, visit our [documentation](https://avoss84.github.io/bayes-anomaly/).
+For the algorithm, usage examples, and the API reference, see the [documentation](https://avoss84.github.io/bayes-anomaly/).
+
+`make list` shows the available commands. Preview the site locally with `make docs-serve` at <http://127.0.0.1:8001/bayes-anomaly/>. `make docs-build` writes the static site to `./site`.
 
 ## Examples
 

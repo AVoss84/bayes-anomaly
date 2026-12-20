@@ -288,9 +288,9 @@ class Discretize(BaseEstimator, TransformerMixin):
             )
             x = pd.cut(v, bins=my_bins, duplicates="drop", include_lowest=True)
             if self.make_labels:
-                x.categories = [
-                    str(i) for i in np.arange(1, len(bs) + 1)
-                ]  # set integer labels
+                x = x.rename_categories(
+                    [str(i) for i in np.arange(1, len(bs) + 1)]
+                )  # set integer labels
             df_new[col] = x.astype(object)
             # self.counts_binned[col] = df_new[col].value_counts()
             if self.nof_bins is not None:

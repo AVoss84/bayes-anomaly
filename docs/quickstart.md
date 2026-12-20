@@ -1,0 +1,34 @@
+# Quick start
+
+1. Discretize continuous features and, if you want, let the model choose the number of bins. Categorical features are already discrete: each level is its own bin.
+2. Fit the model on that discrete table.
+3. Read the score, the inlier/outlier label, and a local or global explanation.
+
+Setting `nbins` to `None` selects the number of bins by its maximum a posteriori estimate. That is the only binning parameter the model selects.
+
+```python
+from bhad.explainer import Explainer
+from bhad.model import BHAD
+
+num_cols = [...]  # names of numeric features
+cat_cols = [...]  # names of categorical features
+
+model = BHAD(
+    contamination=0.01,
+    num_features=num_cols,
+    cat_features=cat_cols,
+    nbins=None,
+    verbose=False,
+)
+
+y_pred = model.fit_predict(X=dataset)
+anomaly_scores = model.decision_function(dataset)
+
+local_expl = Explainer(bhad_obj=model, discretize_obj=model._discretizer).fit()
+local_expl.get_explanation(nof_feat_expl=5, append=False)
+print(local_expl.global_feat_imp)
+```
+
+`fit_predict` returns `-1` for outliers and `1` for inliers. `get_explanation` stores `global_feat_imp` on the fitted explainer. The attribute `model._discretizer` is the fitted histogram transformer. It is part of the call the examples use. It is not listed in the public API pages.
+
+The two notebooks in the repository run the same steps on simulated data and on the Titanic data. The write-ups are the [toy example](examples/toy.md) and the [Titanic example](examples/titanic.md).
