@@ -6,16 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [Unreleased]
-### Changed
-- `Explainer.get_explanation` builds all explanation texts column-wise instead of looping over
-  observations with a pandas `.loc` assignment per row. Output is unchanged; it runs about 20x faster
-  (about 3-9 µs instead of 60-300 µs per observation) and no longer shows a progress bar.
-
-### Fixed
-- `Explainer.get_explanation` returned extra rows when the data had an index other than `0..n-1`;
-  explanations are now aligned by position.
-
 ## [0.0.3]
 ### Changed
 - complement type hints
@@ -101,6 +91,8 @@ y_pred = model.fit_predict(X_train)
 ### Changed
 - Much faster bin-count selection (`nbins=None`). The marginal likelihood of all candidate bin counts is computed from one sorted copy of each feature instead of one histogram per candidate, and the prior over the number of bins is evaluated as one array operation. Scores, thresholds and bin labels are unchanged. Fitting 100,000 rows with 10 numeric features drops from about 24 s to about 2 s.
 - New helpers in `bhad.utils`: `log_marglike_nbins_grid`, `log_marginal_prior_nbins` and `bin_values`.
+- `Explainer.get_explanation` builds all explanation texts column-wise instead of looping over observations with a pandas `.loc` assignment per row. Output is unchanged; it runs about 20x faster (about 3-9 µs instead of 60-300 µs per observation) and no longer shows a progress bar.
 
 ### Bug fix
 - `Discretize.transform` now applies the same integer labels as `fit` when `make_labels=True`. Before, new data was labelled with intervals and never matched the fitted levels.
+- `Explainer.get_explanation` returned extra rows when the data had an index other than `0..n-1`. Explanations are now aligned by position.
