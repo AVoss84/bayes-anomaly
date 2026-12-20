@@ -1,4 +1,4 @@
-# Bayesian Histogram Anomaly Detection (BHAD)
+# Bayesian Histogram Anomaly Detection
 
 [![PyPI version](https://img.shields.io/pypi/v/bhad.svg)](https://pypi.org/project/bhad/)
 [![Downloads](https://static.pepy.tech/badge/bhad)](https://pepy.tech/projects/bhad)
