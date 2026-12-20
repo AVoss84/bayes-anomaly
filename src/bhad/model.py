@@ -391,7 +391,9 @@ class BHAD(BaseEstimator, OutlierMixin):
         if self.verbose:
             print("\nScore input data.")
             print("Apply fitted one-hot encoder.")
-        self.active_columns = self.enc_.transform_indices(X_disc)
+        self.active_columns = self.enc_.transform_indices(
+            X_disc[self.df_.columns]
+        )  # the columns used in fit, i.e. without exclude_col
 
         # Update suff. stat with abs. freq. of new data points/levels
         self.freq_updated_ = self.freq_ + np.bincount(
@@ -439,7 +441,10 @@ class BHAD(BaseEstimator, OutlierMixin):
         if is_training_data:
             if self.verbose:
                 print("Score input data.")
-            self.anomaly_scores = self.scores_.to_numpy() - self.threshold_
+            scores = (
+                self.scores_["outlier_score"] if self.append_score else self.scores_
+            )
+            self.anomaly_scores = scores.to_numpy() - self.threshold_
         else:
             self.anomaly_scores = self.score_samples(X).to_numpy() - self.threshold_
         return self.anomaly_scores
