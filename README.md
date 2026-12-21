@@ -80,9 +80,7 @@ This implementation is based on the following research papers:
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request. For major changes, please open an issue first to discuss what you would like to change.
-
-Pull requests are squash-merged, and their title becomes the commit message, so it must follow [Conventional Commits](https://www.conventionalcommits.org/): `fix: ...` for bug fixes, `feat: ...` for new features, `feat!: ...` for breaking changes, and `docs:`, `chore:`, `ci:`, `test:` or `refactor:` for changes that do not go into the changelog. [release-please](https://github.com/googleapis/release-please) uses these titles to keep a release PR up to date; merging it bumps the version, updates `CHANGELOG.md`, tags the release and publishes it to PyPI.
+Contributions are welcome! Please feel free to submit a Pull Request. For major changes, please open an issue first to discuss what you would like to change. See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup and pull request conventions.
 
 ## License
 
