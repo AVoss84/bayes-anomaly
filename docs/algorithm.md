@@ -97,6 +97,19 @@ f(z^{(s)} = 1 \mid \hat K, Z)
 
 `score_samples` uses the logarithm of this ratio. The denominator in the package sums over every bin of every feature, because all one-hot columns share one Dirichlet. That denominator is the same for every row, so the ordering of row scores matches the per-feature ratio in [equation (13)][eq-13].
 
+### Training rows: leave one out
+
+A training row is part of the counts \(n_k\) it would be scored with. Its own observation adds one to the count of each bin it occupies, which matters most for the rarest bins: a bin that holds only this row gets \(\alpha + 1\) instead of \(\alpha\) in the numerator, three times as much for \(\alpha = 1/2\). A new row with the same values gets no such count.
+
+The training scores therefore use the posterior of all other training rows. For training row \(i\) and its bin \(s\) in feature \(j\),
+
+\[
+f(z_i^{(s)} = 1 \mid \hat K, Z_{-i})
+  = \frac{\alpha_s + n_s - 1}{\sum_{k}(\alpha_k + n_k) - D},
+\]
+
+where \(D\) is the number of features: leaving the row out removes one count from each feature. This equals the score the row would get as new data from a model fitted without it. Training and new rows are then scored on the same footing, and the threshold, a quantile of the training scores, flags about a `contamination` share of new rows from the same distribution. With the row's own count included, the threshold flagged two to three times that share on small or categorical-heavy data.
+
 ## Score
 
 Features are treated as independent. Let \(s_{ij}\) be the bin that feature \(j\) assigns to row \(i\), and let \(M = \sum_{j=1}^{D} K_j\) be the total number of bins. [Equation (14)][eq-14] is the arithmetic mean of the log predictive probabilities, which is the log of their geometric mean ([Nelson 2017][nelson-2017]):
@@ -121,7 +134,7 @@ This is the calculation in [section 2.4][sec-2-4], in the form the package runs.
 3. One-hot encode the binned frame. Row \(i\) has a single 1 in the bin occupied by each feature. An unseen categorical level is mapped to the `OTHERS` bin. The package never builds this matrix: it keeps one integer per row and feature, the index of the bin that holds the 1 (`active_columns_`), so memory grows with the number of features and not with the number of bins or levels.
 4. Set \(n_k\) to the column sums and \(\alpha_k = \alpha\) (default \(1/2\)).
 5. The contribution of bin \(k\) is \(\log((\alpha_k + n_k) / \sum_k (\alpha_k + n_k))\).
-6. The score of row \(i\) is the sum of the contributions of the bins that row occupies.
+6. The score of row \(i\) is the sum of the contributions of the bins that row occupies. For a training row the contributions leave its own counts out, \(\log((\alpha_k + n_k - 1) / (\sum_k (\alpha_k + n_k) - D))\) (see [Training rows: leave one out](#training-rows-leave-one-out)).
 7. The threshold is the `contamination` quantile of the training scores. Rows at or below it are outliers.
 
 Scoring the training frame itself (same columns, index and values; an equal copy counts) returns the stored training scores. Any other frame is cut at the training knots, encoded with the one-hot encoder fitted on the training bins, and scored with the training contributions from step 5. Its own bin counts are not added to \(n_k\), so the score of a row does not depend on the other rows scored with it, and new scores are on the same scale as the threshold.

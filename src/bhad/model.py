@@ -162,11 +162,36 @@ class BHAD(BaseEstimator, OutlierMixin):
 
     @property
     def f_mat_bayes_(self) -> np.ndarray:
-        """Dense matrix of log predictive probabilities of the training data.
+        """Dense matrix of leave-one-out log predictive probabilities of the training data.
 
-        Needs ``8 x n x n_one_hot_columns`` bytes; the scores are the row sums.
+        Needs ``8 x n x n_one_hot_columns`` bytes; the training scores are the
+        row sums.
         """
-        return self._dense(self.active_columns_, self.log_pred_[self.active_columns_])
+        return self._dense(self.active_columns_, self.loo_log_pred(self.level_counts_))
+
+    def loo_log_pred(self, level_counts: np.ndarray) -> np.ndarray:
+        """Leave-one-out log predictive probabilities of training rows.
+
+        For a training row whose bin in feature ``j`` holds ``n`` training
+        rows (the row itself included), the probability of that bin under the
+        posterior of all other rows is ``(alpha + n - 1) / (total - d)``, where
+        ``total`` is the sum of ``alpha + count`` over all one-hot columns and
+        ``d`` the number of features (one count per feature is removed).
+
+        Parameters
+        ----------
+        level_counts : numpy.ndarray of shape (n_samples, n_features)
+            Training count of the bin each training row falls into, per
+            feature (``level_counts_``).
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_features)
+            Log predictive probability per row and feature; the row sums are
+            the training scores.
+        """
+        total = np.sum(self.alphas + self.freq) - level_counts.shape[1]
+        return np.log((self.alpha + level_counts - 1) / total)
 
     def _is_same_data(self, X1: pd.DataFrame, X2: pd.DataFrame) -> bool:
         """Tell whether two frames hold the same data.
@@ -235,10 +260,13 @@ class BHAD(BaseEstimator, OutlierMixin):
         # -------------------------------------------------------------------
         self.level_counts = self.freq[self.active_columns]
 
-        # Calculate outlier score for each row (observation),
-        # see equation (5) in [1]
+        # Calculate outlier score for each row (observation), see equation (5)
+        # in [1], leaving the row's own counts out: a training row is scored
+        # like new data by the posterior of the other rows.
         # -----------------------------------------------------
-        out = pd.Series(self.log_pred[self.active_columns].sum(axis=1), index=df.index)
+        out = pd.Series(
+            self.loo_log_pred(self.level_counts).sum(axis=1), index=df.index
+        )
         if self.append_score:
             out = pd.concat([df, pd.DataFrame(out, columns=["outlier_score"])], axis=1)
         return out
