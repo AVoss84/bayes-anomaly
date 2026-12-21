@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0](https://github.com/AVoss84/bayes-anomaly/compare/0.5.0...0.6.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* score training rows leave-one-out ([#22](https://github.com/AVoss84/bayes-anomaly/issues/22))
+
+### Bug Fixes
+
+* score training rows leave-one-out ([#22](https://github.com/AVoss84/bayes-anomaly/issues/22)) ([cab1e1f](https://github.com/AVoss84/bayes-anomaly/commit/cab1e1f010042ed21d70e0ed9b5cf46363680f9b))
+
 ## [0.5.0](https://github.com/AVoss84/bayes-anomaly/compare/0.4.1...0.5.0) (2026-12-21)
 
 
