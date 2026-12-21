@@ -15,11 +15,12 @@ BHAD is an explainable anomaly detection method that leverages Bayesian inferenc
 
 ### Key Features
 
-- **Explainable AI**: Provides both global and local explanations for anomaly predictions
-- **Bayesian Approach**: Dirichlet posteriors per feature; `score_posterior` and `outlier_probability` report each score's credible interval and the posterior probability of being an outlier
-- **High-Dimensional Data**: Handles high-dimensional datasets effectively
-- **Unsupervised Learning**: No labeled data required for training
-- **Linear Structure**: Interpretable model architecture
+- **Explainable**: The score is a sum of one term per feature, which gives local and global explanations directly
+- **Uncertainty-aware**: Dirichlet posteriors per feature; `score_posterior`, `outlier_probability` and `score_posterior_draws` give each score's posterior and highest density interval, the posterior probability of being an outlier including the uncertainty of the threshold, and plots
+- **Mixed data types**: Numeric and categorical features, with the number of bins chosen automatically
+- **Calibrated threshold**: Training observations are scored leave-one-out and new data against the training counts, so the `contamination` share holds on new data
+- **Fast**: Fitting and scoring grow linearly with the number of observations; memory does not grow with the number of bins or categorical levels
+- **Unsupervised**: No labeled data required
 
 ## Installation
 
@@ -27,7 +28,7 @@ BHAD is an explainable anomaly detection method that leverages Bayesian inferenc
 
 ```bash
 uv venv --python 3.12
-uv add bhad
+uv pip install bhad
 ```
 
 ### Using pip
@@ -57,6 +58,9 @@ model = BHAD(contamination=0.01, nbins=None, verbose=False)
 # Fit the model and predict anomalies
 anomaly_labels = model.fit_predict(X)        # Returns -1 for outliers, 1 for inliers
 anomaly_scores = model.decision_function(X)
+
+# Posterior probability of being an outlier, including the uncertainty of the threshold
+p_outlier = model.outlier_probability(X, random_state=0)
 ```
 
 ## Examples
