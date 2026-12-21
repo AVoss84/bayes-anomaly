@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "python",
+  "include-v-in-tag": false,
+  "include-component-in-tag": false,
+  "bump-minor-pre-major": true,
+  "bootstrap-sha": "74f59c2eada198634e6c8c92e6332ff63616f4b4",
+  "packages": {
+    ".": {
+      "package-name": "bhad"
+    }
+  }
+}
