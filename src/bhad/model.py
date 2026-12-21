@@ -4,8 +4,15 @@ from typing import List, Optional, Union
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, OutlierMixin
+from sklearn.utils.validation import check_is_fitted
 
 import bhad.utils as utils
+from bhad.posterior import (
+    dirichlet_log_moments,
+    draw_log_probabilities,
+    highest_density_interval,
+    observation_sums,
+)
 from bhad.utils import Discretize
 
 
@@ -383,6 +390,11 @@ class BHAD(BaseEstimator, OutlierMixin):
             self.numeric_features,
             self.cat_features,
         )
+        # One Dirichlet posterior per feature over its bins (incl. OTHERS),
+        # in the one-hot column layout.
+        sizes = [len(levels) + 1 for levels in self.enc_.unique_categories_.values()]
+        self.feature_starts_ = np.r_[0, np.cumsum(sizes)[:-1]].astype(np.intp)
+        self.posterior_concentration_ = self.alpha + self.freq_.astype(np.float64)
         return self
 
     def score_samples(self, X: pd.DataFrame) -> pd.DataFrame:
@@ -435,6 +447,216 @@ class BHAD(BaseEstimator, OutlierMixin):
         )
 
         return self.scores
+
+    def active_columns_for(self, X: pd.DataFrame) -> tuple[np.ndarray, bool]:
+        """Occupied one-hot column per observation and feature, without changing the model.
+
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Observations with the columns used in ``fit``.
+
+        Returns
+        -------
+        active : numpy.ndarray of shape (n_samples, n_features)
+            Index into ``posterior_concentration_`` of the bin each observation
+            falls into, per feature.
+        is_training : bool
+            True if ``X`` is the training frame (same columns, index and
+            values); its observations are then scored leave-one-out.
+        """
+        if self._is_same_data(X, self.X_orig_):
+            return self.active_columns_, True
+        X_disc = self._discretize_data(X, fit=False)
+        return self.enc_.transform_indices(X_disc[self.df_.columns]), False
+
+    def posterior_scale_shift(self, leave_one_out: bool) -> float:
+        """Constant that puts per-feature log probabilities on the ``score_samples`` scale.
+
+        ``score_samples`` normalizes over all one-hot columns at once, the
+        posterior per feature. Each observation occupies one bin per feature,
+        so the two differ by the same constant for every observation:
+        \\(\\sum_j \\log(A_j / A)\\), or \\(\\sum_j \\log((A_j - 1)/(A - D))\\)
+        for training observations scored leave-one-out, where \\(A_j\\) is the
+        sum of the Dirichlet parameters of feature \\(j\\), \\(A\\) the sum over
+        all bins and \\(D\\) the number of features.
+
+        Parameters
+        ----------
+        leave_one_out : bool
+            Shift for training observations scored without their own counts.
+
+        Returns
+        -------
+        float
+            Constant to add to a sum of per-feature log probabilities.
+        """
+        totals = np.add.reduceat(self.posterior_concentration_, self.feature_starts_)
+        offset = 1.0 if leave_one_out else 0.0
+        grand = self.posterior_concentration_.sum() - offset * totals.size
+        return float(np.sum(np.log((totals - offset) / grand)))
+
+    def score_posterior(
+        self,
+        X: pd.DataFrame,
+        n_draws: int = 500,
+        hdi_prob: float = 0.95,
+        random_state: int | np.random.Generator | None = None,
+    ) -> pd.DataFrame:
+        """Posterior distribution of each observation's score.
+
+        With bin probabilities \\(\\pi_j \\sim \\mathrm{Dir}(\\alpha + n_j)\\) per
+        feature, the score of an observation under fixed parameters is
+        \\(S(x; \\pi) = \\sum_j \\log \\pi_{j, s_j}\\), where \\(s_j\\) is its bin
+        in feature \\(j\\). This method describes the posterior of \\(S(x; \\pi)\\):
+        mean and standard deviation exactly, the highest density interval from
+        ``n_draws`` posterior draws. Training observations use the posterior
+        without their own counts, as in ``fit``; new observations the
+        posterior of the training data. All values are on the scale of
+        ``score_samples``. See the "Uncertainty" page of the documentation.
+
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Observations with the columns used in ``fit``.
+        n_draws : int, optional
+            Number of posterior draws for the interval.
+        hdi_prob : float, optional
+            Probability mass of the highest density interval.
+        random_state : int, numpy.random.Generator or None, optional
+            Seed or generator for the draws.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Index of ``X`` and columns ``score`` (equal to ``score_samples``,
+            the log posterior predictive), ``mean`` and ``sd`` of
+            \\(S(x; \\pi)\\), and ``hdi_lower`` and ``hdi_upper`` of its highest
+            density interval.
+
+        Raises
+        ------
+        sklearn.exceptions.NotFittedError
+            If the model is not fitted.
+        ValueError
+            If ``hdi_prob`` is not strictly between 0 and 1.
+        """
+        check_is_fitted(self, "posterior_concentration_")
+        active, is_training = self.active_columns_for(X)
+        offset = 1.0 if is_training else 0.0
+        shift = self.posterior_scale_shift(is_training)
+
+        concentration = self.posterior_concentration_
+        totals = np.add.reduceat(concentration, self.feature_starts_)
+        mean, variance = dirichlet_log_moments(
+            concentration[active] - offset, totals[np.newaxis, :] - offset
+        )
+        if is_training:
+            score = self.loo_log_pred(self.level_counts_).sum(axis=1)
+        else:
+            score = self.log_pred_[active].sum(axis=1)
+
+        rng = np.random.default_rng(random_state)
+        log_probs = np.column_stack(
+            [
+                draw_log_probabilities(
+                    concentration, self.freq_, self.feature_starts_, rng
+                )[int(is_training)]
+                for _ in range(n_draws)
+            ]
+        )
+        lower = np.empty(len(active))
+        upper = np.empty(len(active))
+        chunk = max(1, 2 * 10**6 // n_draws)
+        for start in range(0, len(active), chunk):
+            block = slice(start, start + chunk)
+            draws = observation_sums(log_probs, active[block])
+            lower[block], upper[block] = highest_density_interval(
+                draws, hdi_prob, axis=1
+            )
+        lower += shift
+        upper += shift
+
+        return pd.DataFrame(
+            {
+                "score": score,
+                "mean": mean.sum(axis=1) + shift,
+                "sd": np.sqrt(variance.sum(axis=1)),
+                "hdi_lower": lower,
+                "hdi_upper": upper,
+            },
+            index=X.index,
+        )
+
+    def outlier_probability(
+        self,
+        X: pd.DataFrame,
+        n_draws: int = 500,
+        random_state: int | np.random.Generator | None = None,
+    ) -> np.ndarray:
+        """Posterior probability that each observation is an outlier.
+
+        In every posterior draw \\(\\pi^{(r)}\\) the training observations are
+        scored without their own counts, as in ``fit``, and their
+        ``contamination`` quantile gives a threshold \\(\\tau^{(r)}\\). An
+        observation counts as an outlier in that draw if
+        \\(S(x; \\pi^{(r)}) \\le \\tau^{(r)}\\). The result is the share of draws
+        in which that holds, so it includes the uncertainty of the threshold.
+        See the "Uncertainty" page of the documentation.
+
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Observations with the columns used in ``fit``.
+        n_draws : int, optional
+            Number of posterior draws.
+        random_state : int, numpy.random.Generator or None, optional
+            Seed or generator for the draws.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Probability between 0 and 1 for each observation in ``X``.
+
+        Raises
+        ------
+        sklearn.exceptions.NotFittedError
+            If the model is not fitted.
+        """
+        check_is_fitted(self, "posterior_concentration_")
+        active, is_training = self.active_columns_for(X)
+        shift_loo = self.posterior_scale_shift(leave_one_out=True)
+        shift_full = self.posterior_scale_shift(leave_one_out=False)
+        rng = np.random.default_rng(random_state)
+
+        flagged = np.zeros(len(active))
+        batch = int(np.clip(16 * 10**6 // len(self.active_columns_), 1, 64))
+        for start in range(0, n_draws, batch):
+            full, loo = zip(
+                *(
+                    draw_log_probabilities(
+                        self.posterior_concentration_,
+                        self.freq_,
+                        self.feature_starts_,
+                        rng,
+                    )
+                    for _ in range(min(batch, n_draws - start))
+                )
+            )
+            training_scores = (
+                observation_sums(np.column_stack(loo), self.active_columns_) + shift_loo
+            )
+            threshold = np.percentile(
+                np.ascontiguousarray(training_scores.T),
+                q=100 * self.contamination,
+                axis=1,
+            )
+            if is_training:
+                scores = training_scores
+            else:
+                scores = observation_sums(np.column_stack(full), active) + shift_full
+            flagged += np.sum(scores <= threshold, axis=1)
+        return flagged / n_draws
 
     def decision_function(self, X: pd.DataFrame) -> np.array:
         """

@@ -81,8 +81,7 @@ def log_gamma_variates(shape: np.ndarray, rng: np.random.Generator) -> np.ndarra
         One log Gamma variable per entry of ``shape``.
     """
     return (
-        np.log(rng.gamma(shape + 1.0))
-        + np.log(1.0 - rng.random(shape.shape)) / shape
+        np.log(rng.gamma(shape + 1.0)) + np.log(1.0 - rng.random(shape.shape)) / shape
     )
 
 
@@ -143,24 +142,48 @@ def draw_log_probabilities(
     return full, leave_one_out
 
 
-def highest_density_interval(
-    samples: np.ndarray, prob: float = 0.95
-) -> tuple[np.ndarray, np.ndarray]:
-    """Shortest interval that holds ``prob`` of the draws, per column.
+def observation_sums(log_probs: np.ndarray, active: np.ndarray) -> np.ndarray:
+    """Sum of the log probabilities of the bins each observation falls into.
 
     Parameters
     ----------
-    samples : numpy.ndarray of shape (n_draws, n)
-        Posterior draws, one column per quantity.
+    log_probs : numpy.ndarray of shape (n_bins,) or (n_bins, n_draws)
+        Log bin probabilities, optionally one column per posterior draw.
+    active : numpy.ndarray of shape (n_samples, n_features)
+        Bin index of each observation in each feature.
+
+    Returns
+    -------
+    numpy.ndarray of shape (n_samples,) or (n_samples, n_draws)
+        \\(\\sum_j \\log\\pi_{j, s_j}\\) per observation (and draw).
+    """
+    by_feature = np.ascontiguousarray(active.T)
+    total = log_probs[by_feature[0]].copy()
+    for columns in by_feature[1:]:
+        total += log_probs[columns]
+    return total
+
+
+def highest_density_interval(
+    samples: np.ndarray, prob: float = 0.95, axis: int = 0
+) -> tuple[np.ndarray, np.ndarray]:
+    """Shortest interval that holds ``prob`` of the draws, per quantity.
+
+    Parameters
+    ----------
+    samples : numpy.ndarray of shape (n_draws, n) or (n, n_draws)
+        Posterior draws of ``n`` quantities.
     prob : float, optional
         Probability mass inside the interval, strictly between 0 and 1.
+    axis : int, optional
+        Axis that holds the draws: 0 or 1.
 
     Returns
     -------
     lower : numpy.ndarray of shape (n,)
-        Lower end of the interval per column.
+        Lower end of the interval per quantity.
     upper : numpy.ndarray of shape (n,)
-        Upper end of the interval per column.
+        Upper end of the interval per quantity.
 
     Raises
     ------
@@ -169,10 +192,10 @@ def highest_density_interval(
     """
     if not 0.0 < prob < 1.0:
         raise ValueError(f"prob must be strictly between 0 and 1, got {prob}.")
-    ordered = np.sort(samples, axis=0)
-    n_draws = ordered.shape[0]
+    ordered = np.sort(np.ascontiguousarray(samples.T if axis == 0 else samples), axis=1)
+    n_draws = ordered.shape[1]
     n_inside = int(np.ceil(prob * n_draws))
-    widths = ordered[n_inside - 1 :] - ordered[: n_draws - n_inside + 1]
-    start = np.argmin(widths, axis=0)
-    columns = np.arange(ordered.shape[1])
-    return ordered[start, columns], ordered[start + n_inside - 1, columns]
+    widths = ordered[:, n_inside - 1 :] - ordered[:, : n_draws - n_inside + 1]
+    start = np.argmin(widths, axis=1)
+    rows = np.arange(ordered.shape[0])
+    return ordered[rows, start], ordered[rows, start + n_inside - 1]

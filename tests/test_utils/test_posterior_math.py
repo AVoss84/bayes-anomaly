@@ -8,6 +8,7 @@ from bhad.posterior import (
     feature_totals,
     highest_density_interval,
     log_gamma_variates,
+    observation_sums,
 )
 
 # feature 0: 3 bins (the last one empty), feature 1: 2 bins
@@ -99,6 +100,25 @@ def test_hdi_of_skewed_sample_starts_at_the_mode() -> None:
     lower, upper = highest_density_interval(samples, 0.95)
     assert lower[0] < 0.01
     np.testing.assert_allclose(upper, -np.log(0.05), atol=0.05)
+
+
+def test_hdi_draws_along_either_axis() -> None:
+    samples = np.random.default_rng(9).gamma(2.0, size=(1_000, 3))
+    by_column = highest_density_interval(samples, 0.9, axis=0)
+    by_row = highest_density_interval(samples.T, 0.9, axis=1)
+    np.testing.assert_array_equal(by_column, by_row)
+
+
+def test_observation_sums_match_fancy_indexing() -> None:
+    rng = np.random.default_rng(10)
+    log_probs = rng.standard_normal((6, 4))
+    active = np.array([[0, 3], [2, 5], [1, 4]])
+    np.testing.assert_allclose(
+        observation_sums(log_probs, active), log_probs[active].sum(axis=1)
+    )
+    np.testing.assert_allclose(
+        observation_sums(log_probs[:, 0], active), log_probs[active, 0].sum(axis=1)
+    )
 
 
 @pytest.mark.parametrize("prob", [0.0, 1.0, 1.5])
