@@ -72,4 +72,4 @@ y_pred_test = model.predict(X_test)
 df_test = local_expl.get_explanation(nof_feat_expl=4)
 ```
 
-`predict` refreshes the frequency table, so this second `get_explanation` and the `global_feat_imp` it updates are based on `X_test`.
+`predict` records, for each test row, the training count of the bin it falls into, so this second `get_explanation` and the `global_feat_imp` it updates are based on `X_test`.

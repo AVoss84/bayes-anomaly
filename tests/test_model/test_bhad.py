@@ -279,7 +279,7 @@ class TestBHADLevelStatistics:
     def test_scores_match_hand_computed_log_probabilities(
         self, tiny: pd.DataFrame
     ) -> None:
-        """Score = sum of log((alpha + count) / total) over the observed levels.
+        """Training score = sum of leave-one-out log((alpha + count - 1) / (total - d)).
 
         Parameters
         ----------
@@ -287,10 +287,23 @@ class TestBHADLevelStatistics:
             Three-row categorical frame with known level counts.
         """
         model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
-        # 6 one-hot columns (2 levels + 'OTHERS' per feature): total = 0.5 * 6 + 6
-        p = lambda count: np.log((0.5 + count) / 9)
+        # 6 one-hot columns (2 levels + 'OTHERS' per feature): total = 0.5 * 6 + 6;
+        # leaving the row out removes one count per feature (d = 2)
+        p = lambda count: np.log((0.5 + count - 1) / (9 - 2))
         expected = [p(2) + p(1), p(2) + p(2), p(1) + p(2)]
         np.testing.assert_allclose(model.scores_.to_numpy(), expected)
+
+    def test_training_score_equals_score_from_model_without_that_row(self) -> None:
+        """Each training row is scored as new data by a model fitted on the other rows."""
+        data = pd.DataFrame(
+            {"a": ["x", "x", "y", "y", "y"], "b": ["u", "v", "u", "v", "v"]}
+        )
+        model = BHAD(cat_features=["a", "b"], verbose=False).fit(data)
+        for i in range(len(data)):
+            rest = BHAD(cat_features=["a", "b"], verbose=False).fit(data.drop(index=i))
+            assert model.scores_.iloc[i] == pytest.approx(
+                rest.score_samples(data.iloc[[i]]).iloc[0]
+            )
 
     def test_fit_stores_indices_and_counts_only(self, tiny: pd.DataFrame) -> None:
         """Training state is (n, n_features) arrays, no (n, n_one_hot) matrix.
@@ -364,10 +377,13 @@ class TestBHADLevelStatistics:
         assert in_batch == alone
         np.testing.assert_array_equal(copies.to_numpy(), alone)
 
-    def test_new_data_is_flagged_like_training_data(
+    def test_training_rows_score_without_their_own_count(
         self, numeric_data: pd.DataFrame
     ) -> None:
-        """A copy of the training rows with a new index gets the training scores.
+        """A re-indexed copy of the training rows is new data and keeps the counts.
+
+        Its scores use the full training counts, the training scores leave the
+        row's own count out, so the copy never scores lower.
 
         Parameters
         ----------
@@ -376,10 +392,11 @@ class TestBHADLevelStatistics:
         """
         model = BHAD(nbins=5, verbose=False).fit(numeric_data)
         copy = numeric_data.set_axis(range(1000, 1000 + len(numeric_data)))
+        copy_scores = model.score_samples(copy).to_numpy()
+        assert (copy_scores > model.scores_.to_numpy()).all()
         np.testing.assert_allclose(
-            model.score_samples(copy).to_numpy(), model.scores_.to_numpy()
+            copy_scores, model.log_pred_[model.active_columns_].sum(axis=1)
         )
-        np.testing.assert_array_equal(model.predict(copy), model.predict(numeric_data))
 
     def test_scoring_training_data_restores_training_counts(
         self, tiny: pd.DataFrame
