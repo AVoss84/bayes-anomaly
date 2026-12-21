@@ -121,8 +121,9 @@ Works with pandas 3, which a fresh `pip install bhad` now installs. Scores and p
 - `Discretize` selected string columns with `select_dtypes(include=["object", "category"])`, which raises a deprecation warning on pandas 3 and would stop matching string columns in a future pandas. Columns of dtype `string` (on pandas 2 only via an explicit `dtype="string"`) are now treated as categorical as well.
 
 ### Changed
+- Dependency ranges: `numpy>=1.26,<3` (now declared; it was only installed through the other packages), `pandas>=2.1.1,<4`, `scikit-learn>=1.3.1,<2`, `scipy>=1.11.2,<2`, and `matplotlib>=3.8,<4` in the `plot` extra. The lower bounds are the first releases with Python 3.12 wheels. The old cap `scipy<1.13` is gone: it kept numpy at 1.x and made `pip install bhad` compile scipy from source (and fail without a Fortran compiler) on Python 3.13 and newer.
+- CI tests the lowest allowed versions (Python 3.12), the newest pandas 2, and the newest versions of everything (Python 3.14), on every pull request and every Monday. Scores, bins and explanations are identical between the lowest and the newest versions.
 - `matplotlib` is now optional: install `bhad[plot]` to use `mvt2mixture.show2D` / `show3D`, which raise an `ImportError` naming the extra otherwise. `bhad` no longer imports matplotlib.
 - `statsmodels` is no longer a dependency. The explainer uses the new `bhad.utils.ECDF` (sorted sample plus `np.searchsorted`) instead of `statsmodels.distributions.ECDF`; it gives the same values, so explanations are unchanged.
 - `tqdm` is no longer a dependency. `Explainer.get_explanation` no longer shows a progress bar; it finishes in well under a second for 100,000 rows.
-- The tests run on both pandas 2 and pandas 3 in CI.
 - The examples in the docs and notebooks select categorical columns with `include=["object", "category", "string"]`.

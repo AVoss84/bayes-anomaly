@@ -4,46 +4,54 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"  # Mondays: catch breaking releases of dependencies early
+  workflow_dispatch:
 
 jobs:
   test:
-    name: test (pandas ${{ matrix.pandas }})
+    name: test (${{ matrix.name }})
     runs-on: ubuntu-latest
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
-        pandas: ["2", "3"]
-    env:
-      UV_PYTHON: "3.12"
+        include:
+          # lowest versions allowed by pyproject.toml
+          - name: lowest
+            python: "3.12"
+            resolution: lowest-direct
+            extra: ""
+          - name: pandas 2
+            python: "3.12"
+            resolution: highest
+            extra: "pandas<3"
+          - name: newest
+            python: "3.14"
+            resolution: highest
+            extra: ""
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
       - name: Install uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Install dependencies
-        run: uv sync --group dev
-
-      # numpy and scipy stay at the locked versions (scipy<1.13 needs numpy 1)
-      - name: Install pandas ${{ matrix.pandas }}
-        run: uv pip install "pandas==${{ matrix.pandas }}.*" $(uv pip freeze | grep -E '^(numpy|scipy)==')
+      - name: Install package and test tools
+        env:
+          EXTRA: ${{ matrix.extra }}
+        run: |
+          uv venv --python ${{ matrix.python }}
+          uv pip install --resolution ${{ matrix.resolution }} -e ".[plot]" "pytest>=8" "pytest-cov>=5" ${EXTRA:+"$EXTRA"}
+          uv pip list | grep -iE "^(numpy|pandas|scipy|scikit-learn|matplotlib) "
 
       - name: Run tests with coverage
         run: |
-          uv run --no-sync python -c "import pandas; print('pandas', pandas.__version__)"
-          uv run --no-sync pytest --cov=bhad --cov-report=xml --cov-report=json:coverage.json -q
+          .venv/bin/python -m pytest --cov=bhad --cov-report=xml --cov-report=json:coverage.json -q
 
       - name: Generate coverage badge
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && matrix.pandas == '2'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && matrix.name == 'newest'
         run: |
           COVERAGE=$(python -c "import json; print(int(json.load(open('coverage.json'))['totals']['percent_covered_display']))")
           if [ "$COVERAGE" -ge 90 ]; then COLOR="brightgreen"
@@ -54,7 +62,7 @@ jobs:
           curl -s "https://img.shields.io/badge/coverage-${COVERAGE}%25-${COLOR}" > coverage-badge.svg
 
       - name: Push badge to badges branch
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && matrix.pandas == '2'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && matrix.name == 'newest'
         run: |
           cp coverage-badge.svg /tmp/coverage-badge.svg
           git config user.name "github-actions[bot]"

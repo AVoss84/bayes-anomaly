@@ -1,5 +1,7 @@
 # Installation
 
+bhad needs Python 3.12 or newer. It works with numpy 1.26 to 2.x, pandas 2.1.1 to 3.x, scipy 1.11.2 to 1.x and scikit-learn 1.3.1 to 1.x; the tests run on the lowest and the newest of these versions.
+
 ## uv
 
 ```bash
