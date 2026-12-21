@@ -36,6 +36,24 @@ where \(\pi_j\) are the bin probabilities of feature \(j\). The posterior of eac
 
 independently over features (each feature's bins include the `OTHERS` bin for unseen levels). \(L_i(\pi)\) is a function of \(\pi\), so it inherits a posterior distribution. That is what `score_posterior` describes.
 
+### How the score relates to this posterior
+
+The score and \(L_i(\pi)\) are different quantities. The score is the log posterior predictive \(\log p(x_i \mid Z)\), with \(\pi\) integrated out. \(L_i(\pi) = \log p(x_i \mid \pi)\) is the log likelihood under one value of \(\pi\). Because \(p(x_i \mid \pi) = e^{L_i(\pi)}\),
+
+\[
+\log p(x_i \mid Z)
+  = \log \int p(x_i \mid \pi)\, p(\pi \mid Z)\, d\pi
+  = \log E\big[e^{L_i(\pi)} \mid Z\big].
+\]
+
+The score is therefore one summary of the posterior of \(L_i(\pi)\): the log of the posterior mean of the likelihood. It holds exactly here, because the features are independent and \(E[\pi_{jk} \mid Z] = a_{jk} / A_j\). The posterior mean \(E[L_i(\pi) \mid Z]\), the mean of the log likelihood, is another summary. Jensen's inequality orders the two:
+
+\[
+E\big[L_i(\pi) \mid Z\big] \;\le\; \log E\big[e^{L_i(\pi)} \mid Z\big] = \log p(x_i \mid Z).
+\]
+
+The gap between them grows with the spread of \(L_i(\pi)\). On the Titanic test data, the logarithm of the mean of \(e^{L}\) over 20,000 draws recovers the score to two decimals: −35.68 against −35.67 for the lowest-scoring observation, whose draws have mean −37.34.
+
 ### Matching the scale of `score_samples`
 
 `score_samples` normalizes over all \(M\) bins at once, with \(A = \sum_k a_k\), while the posterior above normalizes per feature, with \(A_j = \sum_{k \in j} a_k\). Because
@@ -134,7 +152,7 @@ P(\text{outlier} \mid Z) \approx \frac{1}{R} \sum_{r=1}^{R} \mathbf{1}\!\left[L(
 
 A value of 1 means the observation is flagged under every plausible set of bin probabilities. A value of 0.3 means the observation is among the lowest `contamination` share in about a third of the plausible sets of bin probabilities, whatever `predict` says.
 
-The threshold has to be drawn as well. The draws \(L(\pi^{(r)})\) lie below the score on average (Jensen, above), so comparing them with the fixed threshold from `fit` flags observations in rare bins too often. With \(\tau^{(r)}\) drawn from the same \(\pi^{(r)}\), both sides move together. On the Titanic training data with `contamination=0.01`, the mean of \(P(\text{outlier})\) over the training observations is:
+The threshold has to be drawn as well. The fitted threshold is a quantile of the scores, the log posterior predictives; the draws are log likelihoods, which lie below the score on average (Jensen, above). Comparing the draws with the fitted threshold therefore flags observations in rare bins too often. A draw has to be compared with a threshold from the same kind of quantity: \(\tau^{(r)}\), computed from the same \(\pi^{(r)}\). On the Titanic training data with `contamination=0.01`, the mean of \(P(\text{outlier})\) over the training observations is:
 
 | threshold | mean \(P(\text{outlier})\) |
 |---|---:|
@@ -222,7 +240,20 @@ The plot for two of the Titanic test observations above:
 
 ![Score posteriors of two Titanic test observations and the threshold posterior](assets/score-posterior-titanic.png)
 
-The grey histogram is the threshold posterior; its draws lie below the fitted threshold (dashed) for the same Jensen reason as the scores. Each observation has its score posterior, with its 95% HDI as a bar and its score as a tick below the axis.
+The grey histogram is the threshold posterior. Each observation has its score posterior, with its 95% HDI as a bar and its score as a tick below the axis.
+
+The threshold draws lie below the fitted threshold (dashed): their mean is −38.15 with sd 0.76 and a 95% interval of [−39.97, −36.96], against −36.08. Two effects add up:
+
+| quantity | value |
+|---|---:|
+| fitted threshold: 1% quantile of the scores | −36.08 |
+| 1% quantile of the posterior means \(E[L_i(\pi)]\) | −36.82 |
+| mean of the threshold draws \(\tau^{(r)}\) | −38.15 |
+
+1. **Jensen**, about 0.7 of the 2.1 gap: every training observation's draws lie below its score on average (median gap 0.39), which moves the quantile from −36.08 to −36.82.
+2. **Spread in the tail**, the remaining 1.3: in each draw the threshold is the quantile of 458 scores that each carry their own posterior noise. Observations with wide posteriors land in the left tail by chance, which stretches the tail and lowers its quantile. In 71% of the cases, the five lowest training observations of a draw are not among the five lowest by score; their median posterior sd is 2.24, against 0.99 over all training observations.
+
+Both effects shrink as the bins fill: on the toy data with 33,500 training observations the threshold draws average −204.10 against a fitted −204.04.
 
 The two histograms of observation 111 and the threshold overlap only in their tails: 4% of its score draws lie below −37.5, and 20% of the threshold draws lie above it. A draw flags the observation only when both happen at once, which here is 2 of 500 draws. Observation 49 has the same score but a long left tail that reaches far into the threshold posterior, so it is flagged in 35% of the draws.
 
