@@ -31,6 +31,8 @@ independently over features. Given \(\pi\), the data density of observation \(i\
 p(x_i \mid \pi) = \prod_{j=1}^{D} \pi_{j, s_{ij}} .
 \]
 
+Here \(s_{ij} \in \{1, \ldots, K_j\}\) is the index of the bin that observation \(i\) falls into for feature \(j\), so \(\pi_{j, s_{ij}}\) is the probability of that bin. For example, if feature \(j\) is age and passenger \(i\), aged 34, falls into age bin 5, then \(s_{ij} = 5\) and the factor for age is \(\pi_{j, 5}\). Each observation contributes exactly one factor per feature.
+
 Every expectation \(E[\,\cdot \mid Z]\) below is over this posterior of \(\pi\), that is, over the plausible values of the bin probabilities given the training data. It is never an average over bins: the bins \(s_{ij}\) of the observation stay fixed.
 
 ### Definitions
