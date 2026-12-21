@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0](https://github.com/AVoss84/bayes-anomaly/compare/0.3.0...0.4.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* matplotlib is now an optional extra (bhad[plot]), and tqdm and statsmodels are no longer dependencies
+
+### Features
+
+* install on Python 3.13 and newer (scipy is no longer capped below 1.13) ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+* matplotlib is now an optional extra (bhad[plot]), and tqdm and statsmodels are no longer dependencies ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+* support pandas 3 and numpy 2, with dependency ranges tested at their lowest and newest versions ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+
+
+### Bug Fixes
+
+* Discretize selects string columns without the pandas 3 deprecation warning ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+* Explainer.get_explanation keeps None for observations without an explanation on pandas 3 ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+* mvt2mixture.show3D showed an empty figure, and both mixture plots drew extra points at the origin ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+
 ## [Unreleased]
 
 Works with pandas 3, which a fresh `pip install bhad` now installs. Scores and predictions are unchanged.
