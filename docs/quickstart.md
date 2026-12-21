@@ -41,4 +41,4 @@ draws = model.posterior_draws(dataset, random_state=0)  # summary, score_draws, 
 draws.plot(observations=dataset.index[:2])              # needs bhad[plot]
 ```
 
-The two notebooks in the repository run the same steps on simulated data and on the Titanic data. The write-ups are the [toy example](examples/toy.md) and the [Titanic example](examples/titanic.md).
+Two notebooks in the repository run the same steps on simulated data and on the Titanic data. The write-ups are the [toy example](examples/toy.md) and the [Titanic example](examples/titanic.md). A third, [`Uncertainty_Example.ipynb`](https://github.com/AVoss84/bayes-anomaly/blob/main/src/notebooks/Uncertainty_Example.ipynb), shows `score_posterior`, `outlier_probability` and `posterior_draws` on the Titanic data.

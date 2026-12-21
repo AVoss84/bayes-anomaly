@@ -204,6 +204,8 @@ Their scores are almost equal and none is flagged by `predict`, but the first fa
 
 ## Draws and plots
 
+The notebook [`src/notebooks/Uncertainty_Example.ipynb`](https://github.com/AVoss84/bayes-anomaly/blob/main/src/notebooks/Uncertainty_Example.ipynb) runs everything on this page on the Titanic data.
+
 `posterior_draws` returns the draws behind both summaries, for plots or your own statistics:
 
 ```python

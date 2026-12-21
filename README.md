@@ -64,6 +64,7 @@ anomaly_scores = model.decision_function(X)
 The package includes Jupyter notebooks with practical examples:
 - `Toy_Example.ipynb`: Simulated data demonstration
 - `Titanic_Example.ipynb`: Real-world dataset application
+- `Uncertainty_Example.ipynb`: Score posteriors, outlier probabilities and threshold draws on the Titanic data
 
 ## Research & Publications
 
