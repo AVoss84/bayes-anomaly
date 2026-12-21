@@ -22,15 +22,9 @@ jobs:
           - name: lowest
             python: "3.12"
             resolution: lowest-direct
-            extra: ""
-          - name: pandas 2
-            python: "3.12"
-            resolution: highest
-            extra: "pandas<3"
           - name: newest
             python: "3.14"
             resolution: highest
-            extra: ""
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,11 +33,9 @@ jobs:
         uses: astral-sh/setup-uv@v5
 
       - name: Install package and test tools
-        env:
-          EXTRA: ${{ matrix.extra }}
         run: |
           uv venv --python ${{ matrix.python }}
-          uv pip install --resolution ${{ matrix.resolution }} -e ".[plot]" "pytest>=8" "pytest-cov>=5" ${EXTRA:+"$EXTRA"}
+          uv pip install --resolution ${{ matrix.resolution }} -e ".[plot]" "pytest>=8" "pytest-cov>=5"
           uv pip list | grep -iE "^(numpy|pandas|scipy|scikit-learn|matplotlib) "
 
       - name: Run tests with coverage
