@@ -567,6 +567,48 @@ def exp_normalize(x: np.array) -> np.array:
     return y / y.sum()
 
 
+class ECDF:
+    """Empirical cumulative distribution function of a sample.
+
+    ``ECDF(sample)(x)`` is the share of sample values less than or equal to
+    ``x``. Missing values in the sample count towards its size but are never
+    reached, so the function then stays below 1.
+
+    Parameters
+    ----------
+    sample : array-like of shape (n,)
+        Values the distribution is estimated from.
+
+    Attributes
+    ----------
+    x : np.ndarray of shape (n,)
+        Sorted sample values.
+    y : np.ndarray of shape (n,)
+        Cumulative shares ``1/n, 2/n, ..., 1`` belonging to ``x``.
+    """
+
+    def __init__(self, sample: Any) -> None:
+        self.x = np.sort(np.asarray(sample, dtype=float))
+        self.y = np.linspace(1.0 / len(self.x), 1.0, len(self.x))
+
+    def __call__(self, values: Any) -> np.ndarray | float:
+        """Evaluate the distribution function.
+
+        Parameters
+        ----------
+        values : float or array-like
+            Points to evaluate at.
+
+        Returns
+        -------
+        np.ndarray or float
+            Share of sample values at or below each point; same shape as
+            ``values``.
+        """
+        index = np.searchsorted(self.x, values, side="right")
+        return np.r_[0.0, self.y][index]
+
+
 def geometric_prior(
     M: int, gamma: float = 0.7, max_M: int = 100, log: bool = False
 ) -> float:
