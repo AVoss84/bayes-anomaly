@@ -358,8 +358,9 @@ class BHAD(BaseEstimator, OutlierMixin):
 
     def score_samples(self, X: pd.DataFrame) -> pd.DataFrame:
         """
-        Outlier score calculated by summing the counts
-        of each feature level in the dataset.
+        Outlier score: the sum of the log posterior predictive probabilities
+        of the bins a row falls into, computed from the training counts. The
+        score of a row does not depend on the other rows of X.
 
         Parameters
         ----------
@@ -395,19 +396,10 @@ class BHAD(BaseEstimator, OutlierMixin):
             X_disc[self.df_.columns]
         )  # the columns used in fit, i.e. without exclude_col
 
-        # Update suff. stat with abs. freq. of new data points/levels
-        self.freq_updated_ = self.freq_ + np.bincount(
-            self.active_columns.ravel(), minlength=len(self.freq_)
-        )
-
-        # Log posterior predictive probabilities for single trial / multinoulli
-        self.log_pred = np.log(
-            (self.alphas + self.freq_updated_)
-            / np.sum(self.alphas + self.freq_updated_)
-        )
-        self.level_counts = self.freq_updated_[
-            self.active_columns
-        ]  # get level specific counts for X, e.g. test set
+        # Score against the training posterior only: adding the counts of X
+        # would make each row's score depend on the other rows of X.
+        self.log_pred = self.log_pred_
+        self.level_counts = self.freq_[self.active_columns]
         self.scores = pd.Series(
             self.log_pred[self.active_columns].sum(axis=1), index=X_disc.index
         )

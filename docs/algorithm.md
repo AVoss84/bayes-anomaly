@@ -124,7 +124,7 @@ This is the calculation in [section 2.4][sec-2-4], in the form the package runs.
 6. The score of row \(i\) is the sum of the contributions of the bins that row occupies.
 7. The threshold is the `contamination` quantile of the training scores. Rows at or below it are outliers.
 
-Scoring the training frame itself (same columns, index and values; an equal copy counts) returns the stored training scores. Scoring any other frame, even one with the same shape and index, adds that frame’s bin counts to \(n_k\) before step 5, then applies the one-hot encoder that was fitted on the training bins.
+Scoring the training frame itself (same columns, index and values; an equal copy counts) returns the stored training scores. Any other frame is cut at the training knots, encoded with the one-hot encoder fitted on the training bins, and scored with the training contributions from step 5. Its own bin counts are not added to \(n_k\), so the score of a row does not depend on the other rows scored with it, and new scores are on the same scale as the threshold.
 
 ## Explanations
 
@@ -132,7 +132,7 @@ The score is an unweighted sum of per-feature log probabilities. The features th
 
 `Explainer.get_explanation` lists those features for each row. The default length of the list is five (`nof_feat_expl`). A relative-frequency threshold, `0.2` per feature unless you pass `thresholds`, decides which levels count as rare. For a numeric feature the reference shown next to the value is the empirical distribution function of that feature. For a categorical feature the reference is the mode of its probability mass function.
 
-`global_feat_imp` ranks features by how often they appear among the rare ones, scaled to the unit interval. It is computed from the rows passed to the latest `predict` or `decision_function` call, because those calls fill the frequency table the explainer reads.
+`global_feat_imp` ranks features by how often they appear among the rare ones, scaled to the unit interval. It is computed from the rows passed to the latest `predict` or `decision_function` call, because those calls record, for each of those rows, the training count of the bin it falls into, which is the table the explainer reads.
 
 [Section 3.3 of Vosseler (2022)][sec-3-3] also fits a supervised surrogate to the scores of a whole outlier ensemble and explains that surrogate. This package does not implement that surrogate. The explanations above are the direct BHAD terms.
 

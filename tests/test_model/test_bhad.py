@@ -323,10 +323,10 @@ class TestBHADLevelStatistics:
         )
         np.testing.assert_array_equal(model.f_mat_ > 0, model.df_one_)
 
-    def test_new_data_updates_counts_with_the_new_rows(
+    def test_new_data_is_scored_against_the_training_counts(
         self, tiny: pd.DataFrame
     ) -> None:
-        """Scoring adds the new rows to the counts; unseen levels go to 'OTHERS'.
+        """New rows use the training counts only; unseen levels go to 'OTHERS'.
 
         Parameters
         ----------
@@ -337,10 +337,49 @@ class TestBHADLevelStatistics:
         new = pd.DataFrame({"a": ["x", "never_seen"], "b": ["u", "v"]}, index=[10, 11])
         scores = model.score_samples(new)
         assert scores.index.tolist() == [10, 11]
-        # 'x' and 'v' counts grow by 1; 'never_seen' is counted in the 'OTHERS' bucket
-        assert model.level_counts.tolist() == [[3, 2], [1, 3]]
+        assert model.level_counts.tolist() == [[2, 1], [0, 2]]
+        p = lambda count: np.log((0.5 + count) / 9)
+        np.testing.assert_allclose(scores.to_numpy(), [p(2) + p(1), p(0) + p(2)])
         assert model.f_mat.shape == (2, 6)
-        np.testing.assert_array_equal(model.f_mat.sum(axis=1), [5, 4])
+        np.testing.assert_array_equal(model.f_mat.sum(axis=1), [3, 2])
+        assert not hasattr(model, "freq_updated_")
+
+    def test_score_of_a_row_does_not_depend_on_its_batch(
+        self, numeric_data: pd.DataFrame
+    ) -> None:
+        """A row scores the same alone, in a larger batch and next to copies of itself.
+
+        Parameters
+        ----------
+        numeric_data :
+            Numeric training frame.
+        """
+        model = BHAD(nbins=5, verbose=False).fit(numeric_data)
+        rng = np.random.default_rng(2)
+        batch = pd.DataFrame(rng.normal(size=(30, 3)), columns=["f1", "f2", "f3"])
+        row = pd.DataFrame({"f1": [8.0], "f2": [-8.0], "f3": [0.0]}, index=[99])
+        alone = model.score_samples(row).iloc[0]
+        in_batch = model.score_samples(pd.concat([batch, row])).loc[99]
+        copies = model.score_samples(pd.concat([row] * 50, ignore_index=True))
+        assert in_batch == alone
+        np.testing.assert_array_equal(copies.to_numpy(), alone)
+
+    def test_new_data_is_flagged_like_training_data(
+        self, numeric_data: pd.DataFrame
+    ) -> None:
+        """A copy of the training rows with a new index gets the training scores.
+
+        Parameters
+        ----------
+        numeric_data :
+            Numeric training frame.
+        """
+        model = BHAD(nbins=5, verbose=False).fit(numeric_data)
+        copy = numeric_data.set_axis(range(1000, 1000 + len(numeric_data)))
+        np.testing.assert_allclose(
+            model.score_samples(copy).to_numpy(), model.scores_.to_numpy()
+        )
+        np.testing.assert_array_equal(model.predict(copy), model.predict(numeric_data))
 
     def test_scoring_training_data_restores_training_counts(
         self, tiny: pd.DataFrame
