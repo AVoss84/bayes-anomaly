@@ -13,6 +13,9 @@ from scipy.optimize import minimize_scalar
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
 
+# "string" also selects pandas 3's default str dtype; "str" would fail on pandas 2
+CATEGORICAL_DTYPES = ["object", "category", "string"]
+
 
 # timer decorator for any function func:
 def timer(func):
@@ -176,7 +179,7 @@ class Discretize(BaseEstimator, TransformerMixin):
             self.nof_bins
         )  # initialize (might be changed in case of low variance features)
         self.cat_columns = df_new.select_dtypes(
-            include=["object", "category"]
+            include=CATEGORICAL_DTYPES
         ).columns.tolist()  # categorical (for later reference in postproc.)
         if not self.columns:
             self.columns = df_new.select_dtypes(
@@ -318,7 +321,7 @@ class Discretize(BaseEstimator, TransformerMixin):
             # (on a copy; the caller's frame is left as is)
             df_new = df_new.reset_index(drop=True)
         self.cat_columns = df_new.select_dtypes(
-            include=["object", "category"]
+            include=CATEGORICAL_DTYPES
         ).columns.tolist()  # categorical (for later reference in postproc.)
         numerical_columns = df_new.select_dtypes(
             include=[np.number, "float", "int"]

@@ -303,7 +303,10 @@ class Explainer:
             parts = [t for t in text_twist[obs, keep_twist[obs]] if t is not None]
             if parts:
                 explanation[obs] = "\n".join(parts)
-        df_orig["explanation"] = explanation
+        # object dtype keeps None for "no explanation" (pandas 3 would infer str and NaN)
+        df_orig["explanation"] = pd.Series(
+            explanation, index=df_orig.index, dtype=object
+        )
         if append:
             return df_orig
         else:
