@@ -1,6 +1,6 @@
 # Uncertainty
 
-`score_samples` returns one number per observation, but the bin probabilities behind it are uncertain: each feature has a Dirichlet posterior over them. So each score has a posterior distribution too. `score_posterior` summarizes it (mean, standard deviation, highest density interval), and `outlier_probability` gives the posterior probability that an observation is an outlier, including the uncertainty of the threshold.
+`score_samples` returns one number per observation, the **predictive score**. It is unchanged, and `predict` and the threshold still use it. But the bin probabilities behind it are uncertain: each feature has a Dirichlet posterior over them. `score_posterior` describes how much an observation's score could vary under plausible bin probabilities (mean, standard deviation, highest density interval). `outlier_probability` gives the posterior probability that an observation is an outlier, including the uncertainty of the threshold.
 
 ```python
 from bhad.model import BHAD
@@ -15,43 +15,41 @@ p_outlier = model.outlier_probability(X_new, n_draws=500, random_state=0)
 
 Notation follows the [Algorithm](algorithm.md) page: features \(j = 1, \ldots, D\), \(s_{ij}\) the bin of observation \(i\) in feature \(j\), \(a_k = \alpha + n_k\) the posterior parameter of bin \(k\) with training count \(n_k\), and \(A_j\) the sum of the \(a_k\) of feature \(j\). Posterior draws are indexed \(r = 1, \ldots, R\), with \(R\) the `n_draws` argument.
 
-## Score and posterior
+## Predictive score and posterior mean score
 
-Under fixed bin probabilities \(\pi\), observation \(i\) has the log likelihood
+Observation \(i\) falls into bin \(s_{ij}\) of each feature \(j\). The bin probabilities \(\pi\) are unknown, with posterior \(\pi_j \mid Z \sim \mathrm{Dirichlet}(a_{j1}, \ldots, a_{jK_j})\), independently over features. The two scores differ only in where the logarithm sits relative to the posterior expectation:
 
-\[
-L_i(\pi) = \sum_{j=1}^{D} \log \pi_{j, s_{ij}},
-\qquad
-\pi_j \mid Z \sim \mathrm{Dirichlet}(a_{j1}, \ldots, a_{jK_j})
-\]
+| | Predictive score | Posterior mean score |
+|---|---|---|
+| definition | \(S_i = \sum_{j=1}^{D} \log E\big[\pi_{j, s_{ij}} \mid Z\big]\) | \(\bar S_i = \sum_{j=1}^{D} E\big[\log \pi_{j, s_{ij}} \mid Z\big]\) |
+| in words | average the bin probability, then take the log | take the log of the bin probability, then average |
+| closed form | \(\sum_j \big(\log a_{j, s_{ij}} - \log A_j\big)\) | \(\sum_j \big(\psi(a_{j, s_{ij}}) - \psi(A_j)\big)\) |
+| returned by | `score_samples`; column `score` | column `mean` of `score_posterior` |
+| used for | the threshold, `predict`, `decision_function` | describing uncertainty only |
 
-independently over features. \(L_i(\pi)\) inherits a posterior from \(\pi\). The score is a different summary of it: the log posterior predictive, which averages over \(\pi\) *before* taking the log ([equation (13)][eq-13]):
+\(\psi\) is the digamma function. Every expectation \(E[\,\cdot \mid Z]\) on this page is over the posterior of the bin probabilities \(\pi\), the plausible values of \(\pi\) given the training data \(Z\). It is not an average over bins: each observation uses one fixed bin per feature.
 
-\[
-\text{score}_i = \log E\big[e^{L_i(\pi)} \mid Z\big] = \sum_j \log \frac{a_{j, s_{ij}}}{A_j}.
-\]
+The predictive score is the log posterior predictive probability of the observation ([equation (13)][eq-13]), so \(\pi\) is integrated out before the log is taken. The posterior mean score is the center of the distribution of the log likelihood \(L_i(\pi) = \sum_j \log \pi_{j, s_{ij}}\) under plausible values of \(\pi\).
 
-The log is concave, so by Jensen's inequality the posterior mean lies below the score:
-
-\[
-E\big[L_i(\pi) \mid Z\big] \;\le\; \text{score}_i .
-\]
-
-The gap grows with the spread of \(L_i(\pi)\), which is large only for rare bins (next section).
-
-`score_samples` normalizes over all bins at once instead of per feature. That shifts every observation by the same constant \(c = \sum_j \log (A_j / A)\), so all reported numbers add \(c\) and are on the scale of `score_samples` and the threshold. The column `score` is the `score_samples` value itself.
-
-## Mean and standard deviation
-
-Each \(\pi_{jk}\) is \(\mathrm{Beta}(a_{jk}, A_j - a_{jk})\), and an observation uses one bin per feature, so the moments are exact sums, with digamma \(\psi\) and trigamma \(\psi'\):
+Toy example: a bin probability is equally likely to be 0.01 or 0.03. The predictive score takes \(\log 0.02 = -3.91\), the posterior mean score \(\tfrac12(\log 0.01 + \log 0.03) = -4.06\). The log is concave, so by Jensen's inequality the posterior mean score is always the lower one:
 
 \[
-E[L_i(\pi)] = \sum_{j} \big(\psi(a_{j, s_{ij}}) - \psi(A_j)\big),
-\qquad
-\mathrm{Var}[L_i(\pi)] = \sum_{j} \big(\psi'(a_{j, s_{ij}}) - \psi'(A_j)\big).
+\bar S_i \;\le\; S_i .
 \]
 
-`mean` and `sd` use these formulas; no draws are involved. Because \(\psi'(a)\) is about \(1/a\) for large \(a\) and above \(1/a^2\) for small \(a\), the uncertainty sits in rare bins. One feature with 1,000 training observations, 10 bins and \(\alpha = 1/2\):
+The two agree when the bin probabilities are well determined and drift apart in rare bins (table below).
+
+Both columns are on the scale of `score_samples`, so they can be compared directly with each other and with the threshold. `score_samples` normalizes by the total over all bins \(A\) instead of per feature, which adds the same constant \(c = \sum_j \log (A_j / A)\) to every observation, and it does not divide by the number of bins as [equation (14)][eq-14] does (see [Algorithm](algorithm.md#score)). Neither changes the ranking. A training observation is scored without its own counts, with \(a_{j, s_{ij}} - 1\) and \(A_j - 1\) in both columns ([Training observations](#training-observations)).
+
+## Standard deviation
+
+Each \(\pi_{jk}\) is \(\mathrm{Beta}(a_{jk}, A_j - a_{jk})\), so with the trigamma function \(\psi'\) the variance is an exact sum as well:
+
+\[
+\mathrm{Var}[L_i(\pi) \mid Z] = \sum_{j} \big(\psi'(a_{j, s_{ij}}) - \psi'(A_j)\big).
+\]
+
+`mean` and `sd` use these closed forms; no draws are involved. Because \(\psi'(a)\) is about \(1/a\) for large \(a\) and above \(1/a^2\) for small \(a\), the uncertainty sits in rare bins. One feature with 1,000 training observations, 10 bins and \(\alpha = 1/2\):
 
 | training count \(n\) | \(\log E[\pi]\) (in `score`) | \(E[\log \pi]\) (in `mean`) | sd | 95% HDI |
 |---:|---:|---:|---:|---|
@@ -82,7 +80,7 @@ P(\text{outlier} \mid Z) \approx \frac{1}{R} \sum_{r=1}^{R} \mathbf{1}\!\left[L(
 
 A value of 1 means the observation is flagged under every plausible set of bin probabilities; 0.3 means in about a third of them, whatever `predict` says.
 
-The threshold must be drawn as well. The draws sit below the score on average (Jensen), so comparing them with the fixed fitted threshold flags rare-bin observations too often. On the Titanic training data with `contamination=0.01`, the mean \(P(\text{outlier})\) is 3.5% with the fixed threshold and 1.1% with the drawn one; only the drawn threshold reproduces the share `fit` is built to flag.
+The threshold must be drawn as well. The draws sit below the predictive score on average (Jensen), so comparing them with the fixed fitted threshold flags rare-bin observations too often. On the Titanic training data with `contamination=0.01`, the mean \(P(\text{outlier})\) is 3.5% with the fixed threshold and 1.1% with the drawn one; only the drawn threshold reproduces the share `fit` is built to flag.
 
 ## Results on the examples
 
@@ -125,9 +123,9 @@ With the same `random_state`, `summary` equals `score_posterior` and `p_outlier`
 
 ![Score posteriors of two Titanic test observations and the threshold posterior](assets/score-posterior-titanic.png)
 
-The grey histogram is the threshold posterior and the dashed line the fitted threshold. Each observation has its score posterior, its 95% HDI as a bar and its score as a tick. Observation 111 is flagged in 2 of 500 draws, because its draws and the threshold draws overlap only in their tails. Observation 49 has the same score but a long left tail, so it is flagged in 35%.
+The grey histogram is the threshold posterior and the dashed line the fitted threshold. Each observation has its score posterior, its 95% HDI as a bar and its predictive score as a tick. Observation 111 is flagged in 2 of 500 draws, because its draws and the threshold draws overlap only in their tails. Observation 49 has the same predictive score but a long left tail, so it is flagged in 35%.
 
-The threshold draws (mean −38.15) sit below the fitted threshold (−36.08) for two reasons. Jensen moves every training observation's draws below its score, which accounts for about 0.7 of the gap. The rest comes from the tail: in each draw, observations with wide posteriors land among the lowest by chance, which stretches the tail and lowers its quantile. Both effects vanish as bins fill; on the toy data the two are −204.10 and −204.04.
+The threshold draws (mean −38.15) sit below the fitted threshold (−36.08) for two reasons. Jensen moves every training observation's draws below its predictive score, which accounts for about 0.7 of the gap. The rest comes from the tail: in each draw, observations with wide posteriors land among the lowest by chance, which stretches the tail and lowers its quantile. Both effects vanish as bins fill; on the toy data the two are −204.10 and −204.04.
 
 ## Scope and cost
 
@@ -143,3 +141,4 @@ Each draw needs one Gamma variable per bin, and scoring is done in chunks, so me
 `fit`, `score_samples`, `predict` and the explainer do not use any of this and run as before.
 
 [eq-13]: https://www.mdpi.com/2227-9091/10/7/132/htm#FD13-risks-10-00132
+[eq-14]: https://www.mdpi.com/2227-9091/10/7/132/htm#FD14-risks-10-00132
