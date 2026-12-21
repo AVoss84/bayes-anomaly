@@ -7,8 +7,18 @@ Contributions are welcome. For major changes, please open an issue first to disc
 ```bash
 uv sync --group dev
 uv run pytest
-make docs-serve   # preview the documentation
 ```
+
+## Documentation
+
+The site is built with MkDocs from `docs/`; pages, navigation and theme are configured in `mkdocs.yml`.
+
+```bash
+make docs-serve   # preview at http://127.0.0.1:8001/bayes-anomaly/
+make docs-build   # build into ./site (fails on warnings)
+```
+
+Every push to `main` publishes the site to <https://avoss84.github.io/bayes-anomaly/> (workflow "Publish documentation", which can also be run manually from the Actions tab).
 
 ## Pull request titles
 
