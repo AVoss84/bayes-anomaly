@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
-* add logo to the README and rename the docs site ([#27](https://github.com/AVoss84/bayes-anomaly/issues/27)) ([ee3a4c4](https://github.com/AVoss84/bayes-anomaly/commit/ee3a4c480644cd72aa6c1d8e3cd5183a50f534c4))
+* rename the docs site to Bayes-Anomaly ([#27](https://github.com/AVoss84/bayes-anomaly/issues/27)) ([ee3a4c4](https://github.com/AVoss84/bayes-anomaly/commit/ee3a4c480644cd72aa6c1d8e3cd5183a50f534c4))
 
 ## [0.6.1](https://github.com/AVoss84/bayes-anomaly/compare/0.6.0...0.6.1) (2026-12-21)
 
