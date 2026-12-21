@@ -7,10 +7,19 @@ features are stored side by side, in the one-hot layout of ``BHAD``;
 
 from __future__ import annotations
 
+from collections.abc import Hashable, Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
 import numpy as np
+import pandas as pd
 from scipy.special import digamma, logsumexp, polygamma
 
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
+
 __all__ = [
+    "ScorePosterior",
     "dirichlet_log_moments",
     "draw_log_probabilities",
     "feature_totals",
@@ -208,3 +217,108 @@ def highest_density_interval(
     start = np.argmin(widths, axis=1)
     rows = np.arange(ordered.shape[0])
     return ordered[rows, start], ordered[rows, start + n_inside - 1]
+
+
+@dataclass(frozen=True, eq=False)
+class ScorePosterior:
+    """Posterior draws of observation scores and of the threshold, with summaries.
+
+    Returned by ``BHAD.posterior_draws``. All values are on the scale of
+    ``score_samples``, and all come from the same posterior draws, so
+    ``summary["p_outlier"]`` equals
+    ``(score_draws.to_numpy() <= threshold_draws).mean(axis=1)``.
+
+    Attributes
+    ----------
+    summary : pandas.DataFrame
+        One row per observation with ``score``, ``mean``, ``sd``,
+        ``hdi_lower``, ``hdi_upper`` and ``p_outlier``.
+    score_draws : pandas.DataFrame
+        One row per observation, one column per posterior draw.
+    threshold_draws : numpy.ndarray of shape (n_draws,)
+        The threshold \\(\\tau^{(r)}\\) in each draw.
+    threshold : float
+        The threshold fitted by ``BHAD``.
+    """
+
+    summary: pd.DataFrame
+    score_draws: pd.DataFrame
+    threshold_draws: np.ndarray
+    threshold: float
+
+    def plot(
+        self,
+        observations: Sequence[Hashable],
+        ax: Axes | None = None,
+        bins: int = 50,
+    ) -> Axes:
+        """Plot the score posteriors of some observations against the threshold posterior.
+
+        Draws the threshold posterior as a grey histogram with the fitted
+        threshold as a dashed line, and for each observation the histogram
+        of its score draws, with its score as a tick and its highest density
+        interval as a bar below the axis.
+
+        Parameters
+        ----------
+        observations : sequence of hashable
+            Index labels of the observations to show.
+        ax : matplotlib.axes.Axes or None, optional
+            Axes to draw on; a new figure if None.
+        bins : int, optional
+            Number of histogram bins, shared by all histograms.
+
+        Returns
+        -------
+        matplotlib.axes.Axes
+            The axes with the plot.
+
+        Raises
+        ------
+        ImportError
+            If matplotlib is not installed.
+        KeyError
+            If a label is not in the index of ``score_draws``.
+        """
+        from bhad.utils import import_pyplot
+
+        plt = import_pyplot()
+        if ax is None:
+            _, ax = plt.subplots(figsize=(8, 4.5))
+        shown = np.concatenate(
+            [
+                self.threshold_draws,
+                self.score_draws.loc[list(observations)].to_numpy().ravel(),
+            ]
+        )
+        bins = np.histogram_bin_edges(shown, bins=bins)
+        ax.hist(
+            self.threshold_draws,
+            bins=bins,
+            density=True,
+            color="0.75",
+            label="threshold posterior",
+        )
+        ax.axvline(self.threshold, color="0.2", ls="--", lw=1, label="fitted threshold")
+        intervals = []
+        for label in observations:
+            row = self.summary.loc[label]
+            *_, patches = ax.hist(
+                self.score_draws.loc[label].to_numpy(),
+                bins=bins,
+                density=True,
+                histtype="step",
+                lw=1.5,
+                label=f"observation {label}: P(outlier) = {row['p_outlier']:.2f}",
+            )
+            intervals.append((row, patches[0].get_edgecolor()))
+        top = ax.get_ylim()[1]
+        for i, (row, color) in enumerate(intervals, start=1):
+            y = -0.04 * i * top
+            ax.plot([row["hdi_lower"], row["hdi_upper"]], [y, y], color=color, lw=3)
+            ax.plot(row["score"], y, marker="|", markersize=12, color="black")
+        ax.set_ylim(-0.04 * (len(intervals) + 1) * top, top)
+        ax.set_xlabel("score (scale of score_samples)")
+        ax.set_ylabel("posterior density")
+        ax.legend(fontsize="small")
+        return ax

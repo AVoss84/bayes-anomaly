@@ -1,3 +1,5 @@
+import sys
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -179,3 +181,103 @@ class TestOutlierProbability:
     def test_needs_fit(self, mixed_frame: pd.DataFrame) -> None:
         with pytest.raises(NotFittedError):
             BHAD(verbose=False).outlier_probability(mixed_frame)
+
+
+class TestPosteriorDraws:
+    @pytest.mark.parametrize("training", [True, False])
+    def test_layout(self, mixed_frame: pd.DataFrame, training: bool) -> None:
+        model = fitted(mixed_frame)
+        X = mixed_frame if training else mixed_frame.iloc[:30].set_axis(range(100, 130))
+        result = model.posterior_draws(X, n_draws=40, random_state=0)
+        assert list(result.summary.columns) == [
+            "score",
+            "mean",
+            "sd",
+            "hdi_lower",
+            "hdi_upper",
+            "p_outlier",
+        ]
+        assert result.summary.index.equals(X.index)
+        assert result.score_draws.index.equals(X.index)
+        assert result.score_draws.shape == (len(X), 40)
+        assert result.threshold_draws.shape == (40,)
+        assert np.isfinite(result.threshold_draws).all()
+        assert result.threshold == model.threshold_
+
+    @pytest.mark.parametrize("training", [True, False])
+    def test_agrees_with_the_summary_methods(
+        self, mixed_frame: pd.DataFrame, training: bool
+    ) -> None:
+        """Same seed, same draws: the light methods report the same numbers."""
+        model = fitted(mixed_frame)
+        X = mixed_frame if training else mixed_frame.set_axis(range(1000, 1300))
+        result = model.posterior_draws(X, n_draws=100, random_state=5)
+        pd.testing.assert_frame_equal(
+            result.summary.drop(columns="p_outlier"),
+            model.score_posterior(X, n_draws=100, random_state=5),
+        )
+        np.testing.assert_array_equal(
+            result.summary["p_outlier"].to_numpy(),
+            model.outlier_probability(X, n_draws=100, random_state=5),
+        )
+
+    def test_probability_is_share_of_draws_below_threshold(
+        self, mixed_frame: pd.DataFrame
+    ) -> None:
+        model = fitted(mixed_frame)
+        result = model.posterior_draws(mixed_frame, n_draws=60, random_state=1)
+        below = result.score_draws.to_numpy() <= result.threshold_draws
+        np.testing.assert_array_equal(
+            result.summary["p_outlier"].to_numpy(), below.mean(axis=1)
+        )
+
+    def test_interval_comes_from_the_draws(self, mixed_frame: pd.DataFrame) -> None:
+        model = fitted(mixed_frame)
+        result = model.posterior_draws(mixed_frame, n_draws=60, random_state=1)
+        draws = result.score_draws.to_numpy()
+        assert (result.summary["hdi_lower"].to_numpy() >= draws.min(axis=1)).all()
+        assert (result.summary["hdi_upper"].to_numpy() <= draws.max(axis=1)).all()
+
+    def test_does_not_change_model_state(self, mixed_frame: pd.DataFrame) -> None:
+        model = fitted(mixed_frame)
+        before = (model.active_columns, model.level_counts, model.scores)
+        model.posterior_draws(mixed_frame.set_axis(range(1000, 1300)), n_draws=10)
+        assert model.active_columns is before[0]
+        assert model.level_counts is before[1]
+        assert model.scores is before[2]
+
+    def test_needs_fit(self, mixed_frame: pd.DataFrame) -> None:
+        with pytest.raises(NotFittedError):
+            BHAD(verbose=False).posterior_draws(mixed_frame)
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_plot_draws_threshold_and_each_observation(mixed_frame: pd.DataFrame) -> None:
+    plt = pytest.importorskip("matplotlib.pyplot")
+    plt.switch_backend("Agg")
+    model = fitted(mixed_frame)
+    result = model.posterior_draws(mixed_frame, n_draws=50, random_state=0)
+    ax = result.plot(observations=[0, 5])
+    labels = [text.get_text() for text in ax.get_legend().get_texts()]
+    assert any("threshold" in label for label in labels)
+    assert sum(label.startswith("observation") for label in labels) == 2
+    plt.close("all")
+
+
+def test_plot_without_matplotlib_names_the_extra(
+    mixed_frame: pd.DataFrame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without matplotlib the plot raises an ImportError pointing to ``bhad[plot]``.
+
+    Parameters
+    ----------
+    mixed_frame : pandas.DataFrame
+        Training data.
+    monkeypatch : pytest.MonkeyPatch
+        Hides ``matplotlib.pyplot`` from the import system.
+    """
+    model = fitted(mixed_frame)
+    result = model.posterior_draws(mixed_frame, n_draws=10, random_state=0)
+    monkeypatch.setitem(sys.modules, "matplotlib.pyplot", None)
+    with pytest.raises(ImportError, match=r"bhad\[plot\]"):
+        result.plot(observations=[0])

@@ -177,7 +177,7 @@ Both methods only read the fitted model. Each posterior draw needs \(M\) Gamma v
 | 100,000 | 1.2 s | 1.8 s | 1.2 s | 1.0 s | 0.2 GB |
 | 1,000,000 | 9.7 s | 16 s | 13 s | 11 s | 0.5 GB |
 
-`fit`, `score_samples`, `predict` and the explainer do not use any of this and run as before.
+`posterior_draws` takes about as long as the two methods together (1.5 s for 20,000 new observations at 100,000 training observations) and keeps all score draws in memory. `fit`, `score_samples`, `predict` and the explainer do not use any of this and run as before.
 
 ## Example
 
@@ -200,7 +200,29 @@ The three Titanic test observations with the lowest scores:
 | −35.63 | −35.94 | 0.82 | −37.55 | −34.42 | 0.00 |
 | −35.63 | −35.94 | 0.82 | −37.55 | −34.42 | 0.00 |
 
-Their scores are almost equal and none is flagged by `predict`, but the first falls into rarer bins: its interval is three times as wide and it is an outlier in 35% of the draws. The other two have well-populated bins and are never below the threshold.
+Their scores are almost equal and none is flagged by `predict`, but the first falls into rarer bins: its interval is three times as wide and it is an outlier in 35% of the draws. The other two have well-populated bins and are below the threshold in only 2 of the 500 draws (\(P = 0.004\)).
+
+## Draws and plots
+
+`posterior_draws` returns the draws behind both summaries, for plots or your own statistics:
+
+```python
+result = model.posterior_draws(X_new, n_draws=500, random_state=0)
+result.summary          # score, mean, sd, hdi_lower, hdi_upper, p_outlier
+result.score_draws      # one row per observation, one column per draw
+result.threshold_draws  # the threshold in each draw
+result.plot(observations=[49, 111])
+```
+
+All of it comes from one set of draws \(\pi^{(r)}\): `p_outlier` is `(result.score_draws.to_numpy() <= result.threshold_draws).mean(axis=1)`. With the same `random_state`, `summary` equals the output of `score_posterior` and `p_outlier` that of `outlier_probability`. The score draws take `len(X) * n_draws * 8` bytes, 800 MB for 200,000 observations and 500 draws, so for summaries of large data use the two other methods. `plot` needs matplotlib (`pip install 'bhad[plot]'`).
+
+The plot for two of the Titanic test observations above:
+
+![Score posteriors of two Titanic test observations and the threshold posterior](assets/score-posterior-titanic.png)
+
+The grey histogram is the threshold posterior; its draws lie below the fitted threshold (dashed) for the same Jensen reason as the scores. Each observation has its score posterior, with its 95% HDI as a bar and its score as a tick below the axis.
+
+The two histograms of observation 111 and the threshold overlap only in their tails: 4% of its score draws lie below −37.5, and 20% of the threshold draws lie above it. A draw flags the observation only when both happen at once, which here is 2 of 500 draws. Observation 49 has the same score but a long left tail that reaches far into the threshold posterior, so it is flagged in 35% of the draws.
 
 [eq-13]: https://www.mdpi.com/2227-9091/10/7/132/htm#FD13-risks-10-00132
 [eq-14]: https://www.mdpi.com/2227-9091/10/7/132/htm#FD14-risks-10-00132

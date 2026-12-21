@@ -36,6 +36,9 @@ The score has a posterior distribution, because the bin probabilities are uncert
 ```python
 posterior = model.score_posterior(dataset, random_state=0)  # score, mean, sd, hdi_lower, hdi_upper
 p_outlier = model.outlier_probability(dataset, random_state=0)
+
+draws = model.posterior_draws(dataset, random_state=0)  # summary, score_draws, threshold_draws
+draws.plot(observations=dataset.index[:2])              # needs bhad[plot]
 ```
 
 The two notebooks in the repository run the same steps on simulated data and on the Titanic data. The write-ups are the [toy example](examples/toy.md) and the [Titanic example](examples/titanic.md).
