@@ -103,7 +103,7 @@ The notebook fits a second model with an explicit column list and a fixed bin co
 from bhad import explainer
 
 num_cols = list(X_train.select_dtypes(include=["float", "int"]).columns)
-cat_cols = list(X_train.select_dtypes(include=["object", "category"]).columns)
+cat_cols = list(X_train.select_dtypes(include=["object", "category", "string"]).columns)
 
 model = BHAD(
     contamination=0.01,

@@ -32,7 +32,7 @@ Numeric and categorical columns are passed in explicitly. `nbins=None` selects t
 
 ```python
 num_cols = list(X_train.select_dtypes(include=["float", "int"]).columns)
-cat_cols = list(X_train.select_dtypes(include=["object", "category"]).columns)
+cat_cols = list(X_train.select_dtypes(include=["object", "category", "string"]).columns)
 
 model = BHAD(
     contamination=0.01,

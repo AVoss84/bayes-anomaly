@@ -109,3 +109,15 @@ Faster fitting, scoring and explanations with the same results and API; see belo
 - `Discretize.transform` returned the training bins for any frame with the training shape and index. It now does so only for data equal to the training data and bins everything else.
 - `BHAD.score_samples`, `decision_function` and `predict` failed with a `KeyError` on new data when `exclude_col` was set; excluded columns are now left out when scoring, as in `fit`.
 - `BHAD.decision_function` and `predict` on the training data failed with a `TypeError` (or returned one value per column) when `append_score=True`; they now use the `outlier_score` column.
+
+## [Unreleased]
+
+Works with pandas 3, which a fresh `pip install bhad` now installs. Scores and predictions are unchanged.
+
+### Bug fix
+- `Explainer.get_explanation` returned `NaN` instead of `None` for observations without an explanation on pandas 3, and the column had pandas' new `str` dtype. The `explanation` column is now `object` with `None` on pandas 2 and 3.
+- `Discretize` selected string columns with `select_dtypes(include=["object", "category"])`, which raises a deprecation warning on pandas 3 and would stop matching string columns in a future pandas. Columns of dtype `string` (on pandas 2 only via an explicit `dtype="string"`) are now treated as categorical as well.
+
+### Changed
+- The tests run on both pandas 2 and pandas 3 in CI.
+- The examples in the docs and notebooks select categorical columns with `include=["object", "category", "string"]`.

@@ -329,6 +329,23 @@ class TestExplanationText:
         result = explainer.get_explanation(thresholds=[0.0, 0.0], append=False)
         assert result.isna().all()
 
+    def test_missing_explanations_are_none_in_an_object_column(
+        self, fitted_mixed_model: tuple
+    ) -> None:
+        """Rows without text hold ``None``, not NaN, on pandas 2 and 3 alike.
+
+        Parameters
+        ----------
+        fitted_mixed_model :
+            Fitted BHAD model, discretizer, and the mixed frame.
+        """
+        model, disc, _ = fitted_mixed_model
+        explainer = Explainer(model, disc, verbose=False).fit()
+        result = explainer.get_explanation(append=True)["explanation"]
+        assert result.dtype == object
+        assert result.notna().any() and result.isna().any()
+        assert all(isinstance(v, str) or v is None for v in result)
+
     def test_non_default_index_keeps_one_row_per_observation(
         self, fitted_mixed_model: tuple
     ) -> None:

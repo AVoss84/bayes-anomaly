@@ -1,3 +1,5 @@
+import warnings
+
 import pytest
 import pandas as pd
 import numpy as np
@@ -120,3 +122,28 @@ def test_transform_of_the_training_data_returns_the_fitted_bins() -> None:
     disc = Discretize(columns=["x"], nbins=4, verbose=False)
     disc.fit(data)
     pd.testing.assert_frame_equal(disc.transform(data.copy()), disc.X_)
+
+
+def test_string_columns_are_categorical_without_warnings() -> None:
+    """Plain, ``string``, object and category columns all count as categorical.
+
+    Plain string columns are ``object`` on pandas 2 and ``str`` on pandas 3;
+    selecting them must not raise pandas' deprecation warning.
+    """
+    data = pd.DataFrame(
+        {
+            "x": np.random.default_rng(0).normal(size=20),
+            "plain": ["a", "b"] * 10,
+            "string": pd.array(["u", "v"] * 10, dtype="string"),
+            "obj": pd.Series(["p", "q"] * 10, dtype=object),
+            "cat": pd.Categorical(["k", "l"] * 10),
+        }
+    )
+    disc = Discretize(columns=["x"], nbins=4, verbose=False)
+    expected = ["plain", "string", "obj", "cat"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        disc.fit(data)
+        assert disc.cat_columns == expected
+        disc.transform(data.iloc[::-1])
+        assert disc.cat_columns == expected
