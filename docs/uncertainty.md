@@ -17,19 +17,26 @@ Notation follows the [Algorithm](algorithm.md) page: features \(j = 1, \ldots, D
 
 ## Predictive score and posterior mean score
 
-Observation \(i\) falls into bin \(s_{ij}\) of each feature \(j\). The bin probabilities \(\pi\) are unknown, with posterior \(\pi_j \mid Z \sim \mathrm{Dirichlet}(a_{j1}, \ldots, a_{jK_j})\), independently over features. The two scores differ only in where the logarithm sits relative to the posterior expectation:
+Observation \(i\) falls into bin \(s_{ij}\) of each feature \(j\). The bin probabilities \(\pi\) are unknown, with posterior \(\pi_j \mid Z \sim \mathrm{Dirichlet}(a_{j1}, \ldots, a_{jK_j})\), independently over features. Given \(\pi\), the data density of the observation is the product of its bin probabilities, one per feature:
+
+\[
+p(x_i \mid \pi) = \prod_{j=1}^{D} \pi_{j, s_{ij}} .
+\]
+
+Both scores summarize this density over the posterior of \(\pi\). They differ only in the order of the logarithm and the posterior expectation:
 
 | | Predictive score | Posterior mean score |
 |---|---|---|
-| definition | \(S_i = \sum_{j=1}^{D} \log E\big[\pi_{j, s_{ij}} \mid Z\big]\) | \(\bar S_i = \sum_{j=1}^{D} E\big[\log \pi_{j, s_{ij}} \mid Z\big]\) |
-| in words | average the bin probability, then take the log | take the log of the bin probability, then average |
+| definition | \(S_i = \log E\big[p(x_i \mid \pi) \mid Z\big]\) | \(\bar S_i = E\big[\log p(x_i \mid \pi) \mid Z\big]\) |
+| in words | average the density, then take the log | take the log of the density, then average |
+| per feature | \(\sum_{j=1}^{D} \log E\big[\pi_{j, s_{ij}} \mid Z\big]\) | \(\sum_{j=1}^{D} E\big[\log \pi_{j, s_{ij}} \mid Z\big]\) |
 | closed form | \(\sum_j \big(\log a_{j, s_{ij}} - \log A_j\big)\) | \(\sum_j \big(\psi(a_{j, s_{ij}}) - \psi(A_j)\big)\) |
 | returned by | `score_samples`; column `score` | column `mean` of `score_posterior` |
 | used for | the threshold, `predict`, `decision_function` | describing uncertainty only |
 
-\(\psi\) is the digamma function. Every expectation \(E[\,\cdot \mid Z]\) on this page is over the posterior of the bin probabilities \(\pi\), the plausible values of \(\pi\) given the training data \(Z\). It is not an average over bins: each observation uses one fixed bin per feature.
+The predictive score is the log posterior predictive probability \(\log p(x_i \mid Z) = \log \int p(x_i \mid \pi)\, p(\pi \mid Z)\, d\pi\) ([equation (13)][eq-13]): \(\pi\) is integrated out before the log is taken. It splits into a sum over features because the posteriors of the features are independent, so the expectation of the product is the product of the expectations. Each factor is the expected bin probability, \(E[\pi_{jk} \mid Z] = a_{jk} / A_j\), the posterior predictive of a Beta–Bernoulli model for that bin against the rest. The posterior mean score is the center of the distribution of the log likelihood \(L_i(\pi) = \log p(x_i \mid \pi)\) under plausible values of \(\pi\); it splits over features for any posterior, by linearity of the expectation.
 
-The predictive score is the log posterior predictive probability of the observation ([equation (13)][eq-13]), so \(\pi\) is integrated out before the log is taken. The posterior mean score is the center of the distribution of the log likelihood \(L_i(\pi) = \sum_j \log \pi_{j, s_{ij}}\) under plausible values of \(\pi\).
+\(\psi\) is the digamma function. Every expectation \(E[\,\cdot \mid Z]\) on this page is over the posterior of the bin probabilities \(\pi\), the plausible values of \(\pi\) given the training data \(Z\). It is not an average over bins: each observation uses one fixed bin per feature.
 
 Toy example: a bin probability is equally likely to be 0.01 or 0.03. The predictive score takes \(\log 0.02 = -3.91\), the posterior mean score \(\tfrac12(\log 0.01 + \log 0.03) = -4.06\). The log is concave, so by Jensen's inequality the posterior mean score is always the lower one:
 
