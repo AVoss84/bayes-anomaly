@@ -1,10 +1,3 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AVoss84/bayes-anomaly/main/docs/assets/logo-dark.svg">
-    <img src="https://raw.githubusercontent.com/AVoss84/bayes-anomaly/main/docs/assets/logo.svg" alt="BHAD — Bayesian Histogram Anomaly Detection" width="420">
-  </picture>
-</p>
-
 # Bayesian Histogram Anomaly Detection
 
 [![PyPI version](https://img.shields.io/pypi/v/bhad.svg)](https://pypi.org/project/bhad/)
