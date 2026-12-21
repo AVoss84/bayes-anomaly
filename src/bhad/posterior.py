@@ -2,7 +2,7 @@
 
 Every feature has a Dirichlet posterior over its bins. The bins of all
 features are stored side by side, in the one-hot layout of ``BHAD``;
-``feature_starts`` holds the index of the first bin of each feature.
+``feature_start_columns`` holds the index of the first bin of each feature.
 """
 
 from __future__ import annotations
@@ -19,24 +19,26 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
 __all__ = [
-    "ScorePosterior",
-    "dirichlet_log_moments",
-    "draw_log_probabilities",
-    "feature_totals",
+    "ScorePosteriorDraws",
+    "log_probability_mean_and_variance",
+    "draw_log_bin_probabilities",
+    "feature_concentration_totals",
     "highest_density_interval",
-    "log_gamma_variates",
-    "observation_sums",
+    "draw_log_gamma",
+    "sum_log_probabilities_per_observation",
 ]
 
 
-def feature_totals(concentration: np.ndarray, feature_starts: np.ndarray) -> np.ndarray:
+def feature_concentration_totals(
+    concentration: np.ndarray, feature_start_columns: np.ndarray
+) -> np.ndarray:
     """Sum of the Dirichlet parameters of the feature each bin belongs to.
 
     Parameters
     ----------
     concentration : numpy.ndarray of shape (n_bins,)
         Posterior Dirichlet parameters \\(a_k = \\alpha + n_k\\) of all bins.
-    feature_starts : numpy.ndarray of shape (n_features,)
+    feature_start_columns : numpy.ndarray of shape (n_features,)
         Index of the first bin of each feature, starting with 0.
 
     Returns
@@ -44,11 +46,11 @@ def feature_totals(concentration: np.ndarray, feature_starts: np.ndarray) -> np.
     numpy.ndarray of shape (n_bins,)
         \\(A_j = \\sum_{k \\in j} a_k\\) of the feature \\(j\\) of each bin.
     """
-    sizes = np.diff(np.r_[feature_starts, concentration.size])
-    return np.repeat(np.add.reduceat(concentration, feature_starts), sizes)
+    sizes = np.diff(np.r_[feature_start_columns, concentration.size])
+    return np.repeat(np.add.reduceat(concentration, feature_start_columns), sizes)
 
 
-def dirichlet_log_moments(
+def log_probability_mean_and_variance(
     concentration: np.ndarray, totals: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """Posterior mean and variance of log bin probabilities.
@@ -79,7 +81,7 @@ def dirichlet_log_moments(
     return mean, variance
 
 
-def log_gamma_variates(shape: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+def draw_log_gamma(shape: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """Logarithm of independent Gamma(shape, 1) variables.
 
     Drawn as \\(\\log G' + \\log(U)/a\\) with \\(G' \\sim \\mathrm{Gamma}(a + 1)\\)
@@ -103,10 +105,10 @@ def log_gamma_variates(shape: np.ndarray, rng: np.random.Generator) -> np.ndarra
     )
 
 
-def draw_log_probabilities(
+def draw_log_bin_probabilities(
     concentration: np.ndarray,
     counts: np.ndarray,
-    feature_starts: np.ndarray,
+    feature_start_columns: np.ndarray,
     rng: np.random.Generator,
 ) -> tuple[np.ndarray, np.ndarray]:
     """One posterior draw of all log bin probabilities, with and without one observation.
@@ -126,7 +128,7 @@ def draw_log_probabilities(
         Posterior Dirichlet parameters \\(a_k = \\alpha + n_k\\) of all bins.
     counts : numpy.ndarray of shape (n_bins,)
         Training counts \\(n_k\\) of all bins.
-    feature_starts : numpy.ndarray of shape (n_features,)
+    feature_start_columns : numpy.ndarray of shape (n_features,)
         Index of the first bin of each feature, starting with 0.
     rng : numpy.random.Generator
         Source of randomness.
@@ -141,11 +143,11 @@ def draw_log_probabilities(
     """
     seen = counts > 0
     shape_minus = np.where(seen, concentration - 1.0, concentration)
-    log_g_minus = log_gamma_variates(shape_minus, rng)
+    log_g_minus = draw_log_gamma(shape_minus, rng)
     log_e = np.where(seen, np.log(rng.exponential(size=concentration.size)), -np.inf)
     log_g = np.logaddexp(log_g_minus, log_e)
 
-    bounds = np.r_[feature_starts, concentration.size]
+    bounds = np.r_[feature_start_columns, concentration.size]
     log_total = np.repeat(
         [logsumexp(log_g[lo:hi]) for lo, hi in zip(bounds[:-1], bounds[1:])],
         np.diff(bounds),
@@ -160,7 +162,9 @@ def draw_log_probabilities(
     return full, leave_one_out
 
 
-def observation_sums(log_probs: np.ndarray, active: np.ndarray) -> np.ndarray:
+def sum_log_probabilities_per_observation(
+    log_probs: np.ndarray, active: np.ndarray
+) -> np.ndarray:
     """Sum of the log probabilities of the bins each observation falls into.
 
     Parameters
@@ -220,10 +224,10 @@ def highest_density_interval(
 
 
 @dataclass(frozen=True, eq=False)
-class ScorePosterior:
+class ScorePosteriorDraws:
     """Posterior draws of observation scores and of the threshold, with summaries.
 
-    Returned by ``BHAD.posterior_draws``. All values are on the scale of
+    Returned by ``BHAD.score_posterior_draws``. All values are on the scale of
     ``score_samples``, and all come from the same posterior draws, so
     ``summary["p_outlier"]`` equals
     ``(score_draws.to_numpy() <= threshold_draws).mean(axis=1)``.

@@ -9,11 +9,11 @@ from sklearn.utils.validation import check_is_fitted
 
 import bhad.utils as utils
 from bhad.posterior import (
-    ScorePosterior,
-    dirichlet_log_moments,
-    draw_log_probabilities,
+    ScorePosteriorDraws,
+    log_probability_mean_and_variance,
+    draw_log_bin_probabilities,
     highest_density_interval,
-    observation_sums,
+    sum_log_probabilities_per_observation,
 )
 from bhad.utils import Discretize
 
@@ -395,8 +395,8 @@ class BHAD(BaseEstimator, OutlierMixin):
         # One Dirichlet posterior per feature over its bins (incl. OTHERS),
         # in the one-hot column layout.
         sizes = [len(levels) + 1 for levels in self.enc_.unique_categories_.values()]
-        self.feature_starts_ = np.r_[0, np.cumsum(sizes)[:-1]].astype(np.intp)
-        self.posterior_concentration_ = self.alpha + self.freq_.astype(np.float64)
+        self.feature_start_columns_ = np.r_[0, np.cumsum(sizes)[:-1]].astype(np.intp)
+        self.dirichlet_concentration_ = self.alpha + self.freq_.astype(np.float64)
         return self
 
     def score_samples(self, X: pd.DataFrame) -> pd.DataFrame:
@@ -450,7 +450,7 @@ class BHAD(BaseEstimator, OutlierMixin):
 
         return self.scores
 
-    def active_columns_for(self, X: pd.DataFrame) -> tuple[np.ndarray, bool]:
+    def occupied_bins(self, X: pd.DataFrame) -> tuple[np.ndarray, bool]:
         """Occupied one-hot column per observation and feature, without changing the model.
 
         Parameters
@@ -461,7 +461,7 @@ class BHAD(BaseEstimator, OutlierMixin):
         Returns
         -------
         active : numpy.ndarray of shape (n_samples, n_features)
-            Index into ``posterior_concentration_`` of the bin each observation
+            Index into ``dirichlet_concentration_`` of the bin each observation
             falls into, per feature.
         is_training : bool
             True if ``X`` is the training frame (same columns, index and
@@ -472,7 +472,7 @@ class BHAD(BaseEstimator, OutlierMixin):
         X_disc = self._discretize_data(X, fit=False)
         return self.enc_.transform_indices(X_disc[self.df_.columns]), False
 
-    def posterior_scale_shift(self, leave_one_out: bool) -> float:
+    def score_samples_offset(self, leave_one_out: bool) -> float:
         """Constant that puts per-feature log probabilities on the ``score_samples`` scale.
 
         ``score_samples`` normalizes over all one-hot columns at once, the
@@ -493,9 +493,11 @@ class BHAD(BaseEstimator, OutlierMixin):
         float
             Constant to add to a sum of per-feature log probabilities.
         """
-        totals = np.add.reduceat(self.posterior_concentration_, self.feature_starts_)
+        totals = np.add.reduceat(
+            self.dirichlet_concentration_, self.feature_start_columns_
+        )
         offset = 1.0 if leave_one_out else 0.0
-        grand = self.posterior_concentration_.sum() - offset * totals.size
+        grand = self.dirichlet_concentration_.sum() - offset * totals.size
         return float(np.sum(np.log((totals - offset) / grand)))
 
     def score_posterior(
@@ -543,12 +545,12 @@ class BHAD(BaseEstimator, OutlierMixin):
         ValueError
             If ``hdi_prob`` is not strictly between 0 and 1.
         """
-        check_is_fitted(self, "posterior_concentration_")
-        active, is_training = self.active_columns_for(X)
-        shift = self.posterior_scale_shift(is_training)
-        summary = self.score_moments(active, is_training)
+        check_is_fitted(self, "dirichlet_concentration_")
+        active, is_training = self.occupied_bins(X)
+        shift = self.score_samples_offset(is_training)
+        summary = self.exact_score_moments(active, is_training)
 
-        full, loo = self.posterior_log_probabilities(
+        full, loo = self.draw_bin_log_probabilities(
             n_draws, np.random.default_rng(random_state)
         )
         log_probs = loo if is_training else full
@@ -557,7 +559,9 @@ class BHAD(BaseEstimator, OutlierMixin):
         chunk = max(1, 2 * 10**6 // n_draws)
         for start in range(0, len(active), chunk):
             block = slice(start, start + chunk)
-            draws = observation_sums(log_probs, active[block]) + shift
+            draws = (
+                sum_log_probabilities_per_observation(log_probs, active[block]) + shift
+            )
             lower[block], upper[block] = highest_density_interval(
                 draws, hdi_prob, axis=1
             )
@@ -600,30 +604,35 @@ class BHAD(BaseEstimator, OutlierMixin):
         sklearn.exceptions.NotFittedError
             If the model is not fitted.
         """
-        check_is_fitted(self, "posterior_concentration_")
-        active, is_training = self.active_columns_for(X)
-        shift = self.posterior_scale_shift(is_training)
-        full, loo = self.posterior_log_probabilities(
+        check_is_fitted(self, "dirichlet_concentration_")
+        active, is_training = self.occupied_bins(X)
+        shift = self.score_samples_offset(is_training)
+        full, loo = self.draw_bin_log_probabilities(
             n_draws, np.random.default_rng(random_state)
         )
         log_probs = loo if is_training else full
 
         flagged = np.zeros(len(active))
-        for draws, training_scores, thresholds in self.training_score_batches(loo):
+        for draws, training_scores, thresholds in self.training_scores_and_thresholds(
+            loo
+        ):
             if is_training:
                 scores = training_scores
             else:
-                scores = observation_sums(log_probs[:, draws], active) + shift
+                scores = (
+                    sum_log_probabilities_per_observation(log_probs[:, draws], active)
+                    + shift
+                )
             flagged += np.sum(scores <= thresholds, axis=1)
         return flagged / n_draws
 
-    def posterior_draws(
+    def score_posterior_draws(
         self,
         X: pd.DataFrame,
         n_draws: int = 500,
         hdi_prob: float = 0.95,
         random_state: int | np.random.Generator | None = None,
-    ) -> ScorePosterior:
+    ) -> ScorePosteriorDraws:
         """Posterior draws of each observation's score and of the threshold.
 
         Returns the summary of ``score_posterior`` and the probability of
@@ -651,7 +660,7 @@ class BHAD(BaseEstimator, OutlierMixin):
 
         Returns
         -------
-        ScorePosterior
+        ScorePosteriorDraws
             ``summary`` (columns of ``score_posterior`` plus ``p_outlier``),
             ``score_draws`` (one row per observation, one column per draw),
             ``threshold_draws`` and the fitted ``threshold``.
@@ -663,30 +672,36 @@ class BHAD(BaseEstimator, OutlierMixin):
         ValueError
             If ``hdi_prob`` is not strictly between 0 and 1.
         """
-        check_is_fitted(self, "posterior_concentration_")
-        active, is_training = self.active_columns_for(X)
-        shift = self.posterior_scale_shift(is_training)
-        summary = self.score_moments(active, is_training)
+        check_is_fitted(self, "dirichlet_concentration_")
+        active, is_training = self.occupied_bins(X)
+        shift = self.score_samples_offset(is_training)
+        summary = self.exact_score_moments(active, is_training)
 
-        full, loo = self.posterior_log_probabilities(
+        full, loo = self.draw_bin_log_probabilities(
             n_draws, np.random.default_rng(random_state)
         )
-        score_draws = observation_sums(loo if is_training else full, active) + shift
+        score_draws = (
+            sum_log_probabilities_per_observation(loo if is_training else full, active)
+            + shift
+        )
         summary["hdi_lower"], summary["hdi_upper"] = highest_density_interval(
             score_draws, hdi_prob, axis=1
         )
         threshold_draws = np.concatenate(
-            [thresholds for _, _, thresholds in self.training_score_batches(loo)]
+            [
+                thresholds
+                for _, _, thresholds in self.training_scores_and_thresholds(loo)
+            ]
         )
         summary["p_outlier"] = np.mean(score_draws <= threshold_draws, axis=1)
-        return ScorePosterior(
+        return ScorePosteriorDraws(
             summary=pd.DataFrame(summary, index=X.index),
             score_draws=pd.DataFrame(score_draws, index=X.index),
             threshold_draws=threshold_draws,
             threshold=float(self.threshold_),
         )
 
-    def score_moments(
+    def exact_score_moments(
         self, active: np.ndarray, is_training: bool
     ) -> dict[str, np.ndarray]:
         """Score and exact posterior mean and standard deviation per observation.
@@ -695,7 +710,7 @@ class BHAD(BaseEstimator, OutlierMixin):
         ----------
         active : numpy.ndarray of shape (n_samples, n_features)
             Occupied one-hot column per observation and feature, from
-            ``active_columns_for``.
+            ``occupied_bins``.
         is_training : bool
             Score the training observations without their own counts.
 
@@ -706,9 +721,9 @@ class BHAD(BaseEstimator, OutlierMixin):
             scale of ``score_samples``.
         """
         offset = 1.0 if is_training else 0.0
-        concentration = self.posterior_concentration_
-        totals = np.add.reduceat(concentration, self.feature_starts_)
-        mean, variance = dirichlet_log_moments(
+        concentration = self.dirichlet_concentration_
+        totals = np.add.reduceat(concentration, self.feature_start_columns_)
+        mean, variance = log_probability_mean_and_variance(
             concentration[active] - offset, totals[np.newaxis, :] - offset
         )
         if is_training:
@@ -717,11 +732,11 @@ class BHAD(BaseEstimator, OutlierMixin):
             score = self.log_pred_[active].sum(axis=1)
         return {
             "score": score,
-            "mean": mean.sum(axis=1) + self.posterior_scale_shift(is_training),
+            "mean": mean.sum(axis=1) + self.score_samples_offset(is_training),
             "sd": np.sqrt(variance.sum(axis=1)),
         }
 
-    def posterior_log_probabilities(
+    def draw_bin_log_probabilities(
         self, n_draws: int, rng: np.random.Generator
     ) -> tuple[np.ndarray, np.ndarray]:
         """Posterior draws of all log bin probabilities, with and without one observation.
@@ -739,19 +754,22 @@ class BHAD(BaseEstimator, OutlierMixin):
             Log bin probabilities under the full posterior.
         leave_one_out : numpy.ndarray of shape (n_bins, n_draws)
             Log bin probabilities without one observation in that bin; see
-            ``bhad.posterior.draw_log_probabilities``.
+            ``bhad.posterior.draw_log_bin_probabilities``.
         """
         full, leave_one_out = zip(
             *(
-                draw_log_probabilities(
-                    self.posterior_concentration_, self.freq_, self.feature_starts_, rng
+                draw_log_bin_probabilities(
+                    self.dirichlet_concentration_,
+                    self.freq_,
+                    self.feature_start_columns_,
+                    rng,
                 )
                 for _ in range(n_draws)
             )
         )
         return np.column_stack(full), np.column_stack(leave_one_out)
 
-    def training_score_batches(
+    def training_scores_and_thresholds(
         self, leave_one_out: np.ndarray
     ) -> Iterator[tuple[slice, np.ndarray, np.ndarray]]:
         """Leave-one-out training scores and thresholds, a batch of draws at a time.
@@ -760,7 +778,7 @@ class BHAD(BaseEstimator, OutlierMixin):
         ----------
         leave_one_out : numpy.ndarray of shape (n_bins, n_draws)
             Leave-one-out log bin probabilities from
-            ``posterior_log_probabilities``.
+            ``draw_bin_log_probabilities``.
 
         Yields
         ------
@@ -772,13 +790,16 @@ class BHAD(BaseEstimator, OutlierMixin):
         thresholds : numpy.ndarray of shape (batch,)
             The ``contamination`` quantile of those scores per draw.
         """
-        shift = self.posterior_scale_shift(leave_one_out=True)
+        shift = self.score_samples_offset(leave_one_out=True)
         n_draws = leave_one_out.shape[1]
         batch = int(np.clip(16 * 10**6 // len(self.active_columns_), 1, 64))
         for start in range(0, n_draws, batch):
             draws = slice(start, min(start + batch, n_draws))
             training_scores = (
-                observation_sums(leave_one_out[:, draws], self.active_columns_) + shift
+                sum_log_probabilities_per_observation(
+                    leave_one_out[:, draws], self.active_columns_
+                )
+                + shift
             )
             thresholds = np.percentile(
                 np.ascontiguousarray(training_scores.T),

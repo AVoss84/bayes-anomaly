@@ -3,12 +3,12 @@ import pytest
 from scipy.special import digamma, polygamma
 
 from bhad.posterior import (
-    dirichlet_log_moments,
-    draw_log_probabilities,
-    feature_totals,
+    log_probability_mean_and_variance,
+    draw_log_bin_probabilities,
+    feature_concentration_totals,
     highest_density_interval,
-    log_gamma_variates,
-    observation_sums,
+    draw_log_gamma,
+    sum_log_probabilities_per_observation,
 )
 
 # feature 0: 3 bins (the last one empty), feature 1: 2 bins
@@ -18,41 +18,41 @@ COUNTS = CONC - 0.5
 SEEN = COUNTS > 0
 
 
-def test_feature_totals_repeat_each_feature_sum() -> None:
+def test_feature_concentration_totals_repeat_each_feature_sum() -> None:
     np.testing.assert_allclose(
-        feature_totals(CONC, STARTS), [5.5, 5.5, 5.5, 13.0, 13.0]
+        feature_concentration_totals(CONC, STARTS), [5.5, 5.5, 5.5, 13.0, 13.0]
     )
 
 
 def test_moments_are_digamma_and_trigamma_differences() -> None:
-    totals = feature_totals(CONC, STARTS)
-    mean, var = dirichlet_log_moments(CONC, totals)
+    totals = feature_concentration_totals(CONC, STARTS)
+    mean, var = log_probability_mean_and_variance(CONC, totals)
     np.testing.assert_allclose(mean, digamma(CONC) - digamma(totals))
     np.testing.assert_allclose(var, polygamma(1, CONC) - polygamma(1, totals))
 
 
-def test_log_gamma_variates_stay_finite_for_tiny_shapes() -> None:
+def test_draw_log_gamma_stay_finite_for_tiny_shapes() -> None:
     rng = np.random.default_rng(0)
-    draws = log_gamma_variates(np.full(100_000, 1e-3), rng)
+    draws = draw_log_gamma(np.full(100_000, 1e-3), rng)
     assert np.isfinite(draws).all()
 
 
-def test_log_gamma_variates_have_the_gamma_log_mean() -> None:
+def test_draw_log_gamma_have_the_gamma_log_mean() -> None:
     rng = np.random.default_rng(1)
     shape = np.full(200_000, 0.5)
     np.testing.assert_allclose(
-        log_gamma_variates(shape, rng).mean(), digamma(0.5), atol=0.02
+        draw_log_gamma(shape, rng).mean(), digamma(0.5), atol=0.02
     )
 
 
 def test_full_draws_are_normalized_per_feature() -> None:
-    full, _ = draw_log_probabilities(CONC, COUNTS, STARTS, np.random.default_rng(2))
+    full, _ = draw_log_bin_probabilities(CONC, COUNTS, STARTS, np.random.default_rng(2))
     np.testing.assert_allclose(np.exp(full[:3]).sum(), 1.0)
     np.testing.assert_allclose(np.exp(full[3:]).sum(), 1.0)
 
 
 def test_leave_one_out_draws_are_undefined_for_empty_bins_only() -> None:
-    _, loo = draw_log_probabilities(CONC, COUNTS, STARTS, np.random.default_rng(3))
+    _, loo = draw_log_bin_probabilities(CONC, COUNTS, STARTS, np.random.default_rng(3))
     assert np.isfinite(loo[SEEN]).all()
     assert np.isneginf(loo[~SEEN]).all()
 
@@ -60,7 +60,7 @@ def test_leave_one_out_draws_are_undefined_for_empty_bins_only() -> None:
 def test_empty_bins_are_recognized_by_count_not_concentration() -> None:
     """With alpha >= 1 an empty bin has a >= 1 but still no observation to leave out."""
     counts = np.array([3.0, 0.0, 2.0])
-    full, loo = draw_log_probabilities(
+    full, loo = draw_log_bin_probabilities(
         counts + 1.0, counts, np.array([0]), np.random.default_rng(8)
     )
     assert np.isfinite(full).all()
@@ -69,21 +69,23 @@ def test_empty_bins_are_recognized_by_count_not_concentration() -> None:
 
 def draws(n: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
     rng = np.random.default_rng(seed)
-    pairs = [draw_log_probabilities(CONC, COUNTS, STARTS, rng) for _ in range(n)]
+    pairs = [draw_log_bin_probabilities(CONC, COUNTS, STARTS, rng) for _ in range(n)]
     return np.array([p[0] for p in pairs]), np.array([p[1] for p in pairs])
 
 
 def test_full_draws_follow_the_posterior() -> None:
     full, _ = draws(40_000, 4)
-    mean, var = dirichlet_log_moments(CONC, feature_totals(CONC, STARTS))
+    mean, var = log_probability_mean_and_variance(
+        CONC, feature_concentration_totals(CONC, STARTS)
+    )
     np.testing.assert_allclose(full.mean(axis=0), mean, atol=0.03)
     np.testing.assert_allclose(full.var(axis=0), var, rtol=0.05)
 
 
 def test_leave_one_out_draws_follow_the_posterior_without_one_count() -> None:
     _, loo = draws(40_000, 5)
-    totals = feature_totals(CONC, STARTS)
-    mean, var = dirichlet_log_moments(CONC[SEEN] - 1, totals[SEEN] - 1)
+    totals = feature_concentration_totals(CONC, STARTS)
+    mean, var = log_probability_mean_and_variance(CONC[SEEN] - 1, totals[SEEN] - 1)
     np.testing.assert_allclose(loo[:, SEEN].mean(axis=0), mean, atol=0.03)
     np.testing.assert_allclose(loo[:, SEEN].var(axis=0), var, rtol=0.05)
 
@@ -109,15 +111,17 @@ def test_hdi_draws_along_either_axis() -> None:
     np.testing.assert_array_equal(by_column, by_row)
 
 
-def test_observation_sums_match_fancy_indexing() -> None:
+def test_sum_log_probabilities_per_observation_matches_fancy_indexing() -> None:
     rng = np.random.default_rng(10)
     log_probs = rng.standard_normal((6, 4))
     active = np.array([[0, 3], [2, 5], [1, 4]])
     np.testing.assert_allclose(
-        observation_sums(log_probs, active), log_probs[active].sum(axis=1)
+        sum_log_probabilities_per_observation(log_probs, active),
+        log_probs[active].sum(axis=1),
     )
     np.testing.assert_allclose(
-        observation_sums(log_probs[:, 0], active), log_probs[active, 0].sum(axis=1)
+        sum_log_probabilities_per_observation(log_probs[:, 0], active),
+        log_probs[active, 0].sum(axis=1),
     )
 
 

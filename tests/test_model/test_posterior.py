@@ -47,16 +47,16 @@ class TestFittedLayout:
     def test_one_dirichlet_per_feature(self, small_frame: pd.DataFrame) -> None:
         model = fitted(small_frame)
         # color: a, b, OTHERS; size: S, M, OTHERS
-        np.testing.assert_array_equal(model.feature_starts_, [0, 3])
+        np.testing.assert_array_equal(model.feature_start_columns_, [0, 3])
         np.testing.assert_allclose(
-            model.posterior_concentration_, [3.5, 1.5, 0.5, 2.5, 2.5, 0.5]
+            model.dirichlet_concentration_, [3.5, 1.5, 0.5, 2.5, 2.5, 0.5]
         )
 
     def test_layout_covers_every_one_hot_column(
         self, mixed_frame: pd.DataFrame
     ) -> None:
         model = fitted(mixed_frame)
-        assert model.posterior_concentration_.size == len(model.enc_.columns_)
+        assert model.dirichlet_concentration_.size == len(model.enc_.columns_)
 
 
 class TestScorePosterior:
@@ -183,12 +183,12 @@ class TestOutlierProbability:
             BHAD(verbose=False).outlier_probability(mixed_frame)
 
 
-class TestPosteriorDraws:
+class TestScorePosteriorDraws:
     @pytest.mark.parametrize("training", [True, False])
     def test_layout(self, mixed_frame: pd.DataFrame, training: bool) -> None:
         model = fitted(mixed_frame)
         X = mixed_frame if training else mixed_frame.iloc[:30].set_axis(range(100, 130))
-        result = model.posterior_draws(X, n_draws=40, random_state=0)
+        result = model.score_posterior_draws(X, n_draws=40, random_state=0)
         assert list(result.summary.columns) == [
             "score",
             "mean",
@@ -211,7 +211,7 @@ class TestPosteriorDraws:
         """Same seed, same draws: the light methods report the same numbers."""
         model = fitted(mixed_frame)
         X = mixed_frame if training else mixed_frame.set_axis(range(1000, 1300))
-        result = model.posterior_draws(X, n_draws=100, random_state=5)
+        result = model.score_posterior_draws(X, n_draws=100, random_state=5)
         pd.testing.assert_frame_equal(
             result.summary.drop(columns="p_outlier"),
             model.score_posterior(X, n_draws=100, random_state=5),
@@ -225,7 +225,7 @@ class TestPosteriorDraws:
         self, mixed_frame: pd.DataFrame
     ) -> None:
         model = fitted(mixed_frame)
-        result = model.posterior_draws(mixed_frame, n_draws=60, random_state=1)
+        result = model.score_posterior_draws(mixed_frame, n_draws=60, random_state=1)
         below = result.score_draws.to_numpy() <= result.threshold_draws
         np.testing.assert_array_equal(
             result.summary["p_outlier"].to_numpy(), below.mean(axis=1)
@@ -233,7 +233,7 @@ class TestPosteriorDraws:
 
     def test_interval_comes_from_the_draws(self, mixed_frame: pd.DataFrame) -> None:
         model = fitted(mixed_frame)
-        result = model.posterior_draws(mixed_frame, n_draws=60, random_state=1)
+        result = model.score_posterior_draws(mixed_frame, n_draws=60, random_state=1)
         draws = result.score_draws.to_numpy()
         assert (result.summary["hdi_lower"].to_numpy() >= draws.min(axis=1)).all()
         assert (result.summary["hdi_upper"].to_numpy() <= draws.max(axis=1)).all()
@@ -241,14 +241,14 @@ class TestPosteriorDraws:
     def test_does_not_change_model_state(self, mixed_frame: pd.DataFrame) -> None:
         model = fitted(mixed_frame)
         before = (model.active_columns, model.level_counts, model.scores)
-        model.posterior_draws(mixed_frame.set_axis(range(1000, 1300)), n_draws=10)
+        model.score_posterior_draws(mixed_frame.set_axis(range(1000, 1300)), n_draws=10)
         assert model.active_columns is before[0]
         assert model.level_counts is before[1]
         assert model.scores is before[2]
 
     def test_needs_fit(self, mixed_frame: pd.DataFrame) -> None:
         with pytest.raises(NotFittedError):
-            BHAD(verbose=False).posterior_draws(mixed_frame)
+            BHAD(verbose=False).score_posterior_draws(mixed_frame)
 
 
 @pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
@@ -256,7 +256,7 @@ def test_plot_draws_threshold_and_each_observation(mixed_frame: pd.DataFrame) ->
     plt = pytest.importorskip("matplotlib.pyplot")
     plt.switch_backend("Agg")
     model = fitted(mixed_frame)
-    result = model.posterior_draws(mixed_frame, n_draws=50, random_state=0)
+    result = model.score_posterior_draws(mixed_frame, n_draws=50, random_state=0)
     ax = result.plot(observations=[0, 5])
     labels = [text.get_text() for text in ax.get_legend().get_texts()]
     assert any("threshold" in label for label in labels)
@@ -277,7 +277,7 @@ def test_plot_without_matplotlib_names_the_extra(
         Hides ``matplotlib.pyplot`` from the import system.
     """
     model = fitted(mixed_frame)
-    result = model.posterior_draws(mixed_frame, n_draws=10, random_state=0)
+    result = model.score_posterior_draws(mixed_frame, n_draws=10, random_state=0)
     monkeypatch.setitem(sys.modules, "matplotlib.pyplot", None)
     with pytest.raises(ImportError, match=r"bhad\[plot\]"):
         result.plot(observations=[0])

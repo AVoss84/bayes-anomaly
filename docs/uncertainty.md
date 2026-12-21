@@ -195,7 +195,7 @@ Both methods only read the fitted model. Each posterior draw needs \(M\) Gamma v
 | 100,000 | 1.2 s | 1.8 s | 1.2 s | 1.0 s | 0.2 GB |
 | 1,000,000 | 9.7 s | 16 s | 13 s | 11 s | 0.5 GB |
 
-`posterior_draws` takes about as long as the two methods together (1.5 s for 20,000 new observations at 100,000 training observations) and keeps all score draws in memory. `fit`, `score_samples`, `predict` and the explainer do not use any of this and run as before.
+`score_posterior_draws` takes about as long as the two methods together (1.5 s for 20,000 new observations at 100,000 training observations) and keeps all score draws in memory. `fit`, `score_samples`, `predict` and the explainer do not use any of this and run as before.
 
 ## Example
 
@@ -224,10 +224,10 @@ Their scores are almost equal and none is flagged by `predict`, but the first fa
 
 The notebook [`src/notebooks/Uncertainty_Example.ipynb`](https://github.com/AVoss84/bayes-anomaly/blob/main/src/notebooks/Uncertainty_Example.ipynb) runs everything on this page on the Titanic data.
 
-`posterior_draws` returns the draws behind both summaries, for plots or your own statistics:
+`score_posterior_draws` returns the draws behind both summaries, for plots or your own statistics:
 
 ```python
-result = model.posterior_draws(X_new, n_draws=500, random_state=0)
+result = model.score_posterior_draws(X_new, n_draws=500, random_state=0)
 result.summary          # score, mean, sd, hdi_lower, hdi_upper, p_outlier
 result.score_draws      # one row per observation, one column per draw
 result.threshold_draws  # the threshold in each draw
