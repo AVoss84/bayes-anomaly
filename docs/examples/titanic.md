@@ -45,7 +45,7 @@ y_pred_train = model.fit_predict(X_train)
 scores_train = model.decision_function(X_train)
 ```
 
-## Explain the training rows
+## Explain the training observations
 
 ```python
 from bhad import explainer
@@ -65,11 +65,11 @@ for obs, ex in enumerate(df_train.explanation.values):
         print(f"\nObs. {obs}:\n", ex)
 ```
 
-## Explain the test rows
+## Explain the test observations
 
 ```python
 y_pred_test = model.predict(X_test)
 df_test = local_expl.get_explanation(nof_feat_expl=4)
 ```
 
-`predict` records, for each test row, the training count of the bin it falls into, so this second `get_explanation` and the `global_feat_imp` it updates are based on `X_test`.
+`predict` records, for each test observation, the training count of the bin it falls into, so this second `get_explanation` and the `global_feat_imp` it updates are based on `X_test`.

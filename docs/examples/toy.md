@@ -97,7 +97,7 @@ y_pred_test = model.predict(X_test)
 
 ## Explanations
 
-The notebook fits a second model with an explicit column list and a fixed bin count, then explains that fit. `append=False` returns only the explanation column. The default `append=True`, used for the test rows below, returns the original columns plus that explanation. `thresholds` of `0.1` keeps only rarer levels than the default `0.2`.
+The notebook fits a second model with an explicit column list and a fixed bin count, then explains that fit. `append=False` returns only the explanation column. The default `append=True`, used for the test observations below, returns the original columns plus that explanation. `thresholds` of `0.1` keeps only rarer levels than the default `0.2`.
 
 ```python
 from bhad import explainer
@@ -124,4 +124,4 @@ model.predict(X_test)
 df_test = local_expl.get_explanation(thresholds=[0.1] * X_test.shape[1])
 ```
 
-`global_feat_imp` is taken from the training explanation above. After `predict` on the test set, a later `get_explanation` recomputes it from the test rows.
+`global_feat_imp` is taken from the training explanation above. After `predict` on the test set, a later `get_explanation` recomputes it from the test observations.

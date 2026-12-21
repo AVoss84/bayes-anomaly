@@ -215,7 +215,7 @@ class Explainer:
             0
         ]  # sample size train set; used to convert to rel. freq.
         i = np.arange(len(nz_freq))[:, np.newaxis]  # set new x-axis
-        j = np.argsort(nz_freq, axis=1)  # sort freq. per row and return indices
+        j = np.argsort(nz_freq, axis=1)  # sort freq. per observation and return indices
         nz = pd.DataFrame(
             nz_freq, columns=self.avf.df_.columns
         )  # absolute frequencies/counts

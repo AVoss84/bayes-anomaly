@@ -177,7 +177,7 @@ class TestBHADPredict:
     def test_score_without_fitted_discretizer_raises(
         self, categorical_data: pd.DataFrame
     ) -> None:
-        """New numeric rows require a discretizer created during ``fit``.
+        """New numeric observations require a discretizer created during ``fit``.
 
         Parameters
         ----------
@@ -284,17 +284,17 @@ class TestBHADLevelStatistics:
         Parameters
         ----------
         tiny :
-            Three-row categorical frame with known level counts.
+            Categorical frame of three observations with known level counts.
         """
         model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
         # 6 one-hot columns (2 levels + 'OTHERS' per feature): total = 0.5 * 6 + 6;
-        # leaving the row out removes one count per feature (d = 2)
+        # leaving the observation out removes one count per feature (d = 2)
         p = lambda count: np.log((0.5 + count - 1) / (9 - 2))
         expected = [p(2) + p(1), p(2) + p(2), p(1) + p(2)]
         np.testing.assert_allclose(model.scores_.to_numpy(), expected)
 
-    def test_training_score_equals_score_from_model_without_that_row(self) -> None:
-        """Each training row is scored as new data by a model fitted on the other rows."""
+    def test_training_score_equals_score_from_model_without_that_observation(self) -> None:
+        """Each training observation is scored as new data by a model fitted on the others."""
         data = pd.DataFrame(
             {"a": ["x", "x", "y", "y", "y"], "b": ["u", "v", "u", "v", "v"]}
         )
@@ -311,7 +311,7 @@ class TestBHADLevelStatistics:
         Parameters
         ----------
         tiny :
-            Three-row categorical frame with known level counts.
+            Categorical frame of three observations with known level counts.
         """
         model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
         assert model.active_columns_.shape == (3, 2)
@@ -325,7 +325,7 @@ class TestBHADLevelStatistics:
         Parameters
         ----------
         tiny :
-            Three-row categorical frame with known level counts.
+            Categorical frame of three observations with known level counts.
         """
         model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
         assert model.df_one_.shape == (3, 6)
@@ -339,12 +339,12 @@ class TestBHADLevelStatistics:
     def test_new_data_is_scored_against_the_training_counts(
         self, tiny: pd.DataFrame
     ) -> None:
-        """New rows use the training counts only; unseen levels go to 'OTHERS'.
+        """New observations use the training counts only; unseen levels go to 'OTHERS'.
 
         Parameters
         ----------
         tiny :
-            Three-row categorical frame with known level counts.
+            Categorical frame of three observations with known level counts.
         """
         model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
         new = pd.DataFrame({"a": ["x", "never_seen"], "b": ["u", "v"]}, index=[10, 11])
@@ -357,10 +357,10 @@ class TestBHADLevelStatistics:
         np.testing.assert_array_equal(model.f_mat.sum(axis=1), [3, 2])
         assert not hasattr(model, "freq_updated_")
 
-    def test_score_of_a_row_does_not_depend_on_its_batch(
+    def test_score_of_an_observation_does_not_depend_on_its_batch(
         self, numeric_data: pd.DataFrame
     ) -> None:
-        """A row scores the same alone, in a larger batch and next to copies of itself.
+        """An observation scores the same alone, in a larger batch and next to copies of itself.
 
         Parameters
         ----------
@@ -377,13 +377,13 @@ class TestBHADLevelStatistics:
         assert in_batch == alone
         np.testing.assert_array_equal(copies.to_numpy(), alone)
 
-    def test_training_rows_score_without_their_own_count(
+    def test_training_observations_score_without_their_own_count(
         self, numeric_data: pd.DataFrame
     ) -> None:
-        """A re-indexed copy of the training rows is new data and keeps the counts.
+        """A re-indexed copy of the training observations is new data and keeps the counts.
 
         Its scores use the full training counts, the training scores leave the
-        row's own count out, so the copy never scores lower.
+        observation's own count out, so the copy never scores lower.
 
         Parameters
         ----------
@@ -406,7 +406,7 @@ class TestBHADLevelStatistics:
         Parameters
         ----------
         tiny :
-            Three-row categorical frame with known level counts.
+            Categorical frame of three observations with known level counts.
         """
         model = BHAD(cat_features=["a", "b"], verbose=False).fit(tiny)
         model.score_samples(pd.DataFrame({"a": ["x"], "b": ["u"]}, index=[10]))
