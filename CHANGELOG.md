@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1](https://github.com/AVoss84/bayes-anomaly/compare/0.7.0...0.7.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* correct the uv install instructions and update the README features ([#32](https://github.com/AVoss84/bayes-anomaly/issues/32)) ([bfa4ea3](https://github.com/AVoss84/bayes-anomaly/commit/bfa4ea3394d1478de55f3b672d607cf2f1eb5c02))
+
 ## [0.7.0](https://github.com/AVoss84/bayes-anomaly/compare/0.6.1...0.7.0) (2026-12-21)
 
 
