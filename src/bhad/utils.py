@@ -10,11 +10,33 @@ from scipy.integrate import simpson
 from scipy.sparse import csr_matrix
 from scipy.stats import wishart, bernoulli, norm
 from scipy.optimize import minimize_scalar
-import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D
+from types import ModuleType
 
 # "string" also selects pandas 3's default str dtype; "str" would fail on pandas 2
 CATEGORICAL_DTYPES = ["object", "category", "string"]
+
+
+def import_pyplot() -> ModuleType:
+    """Import ``matplotlib.pyplot``, which only the plotting helpers need.
+
+    Returns
+    -------
+    types.ModuleType
+        The ``matplotlib.pyplot`` module.
+
+    Raises
+    ------
+    ImportError
+        If matplotlib is not installed; the message names the ``bhad[plot]``
+        extra that installs it.
+    """
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError as err:
+        raise ImportError(
+            "Plotting needs matplotlib. Install it with: pip install 'bhad[plot]'"
+        ) from err
+    return plt
 
 
 # timer decorator for any function func:
@@ -781,8 +803,10 @@ class mvt2mixture:
         """
         Make scatter plot for first two dimensions of the random draws
         """
-        x_comp1, y_comp1 = self.sum1[:, 0], self.sum1[:, 1]
-        x_comp2, y_comp2 = self.sum2[:, 0], self.sum2[:, 1]
+        plt = import_pyplot()
+        comp1, comp2 = self.x_draws[self.phi_is == 1], self.x_draws[self.phi_is == 0]
+        x_comp1, y_comp1 = comp1[:, 0], comp1[:, 1]
+        x_comp2, y_comp2 = comp2[:, 0], comp2[:, 1]
         fig = plt.figure(**self.para)
         la = plt.scatter(x_comp1, y_comp1, c="blue", **kwargs)
         lb = plt.scatter(x_comp2, y_comp2, c="orange", **kwargs)
@@ -814,10 +838,12 @@ class mvt2mixture:
         """
         Make scatter plot for first three dimensions of the random draws
         """
+        plt = import_pyplot()
         fig = plt.figure(**self.para)
-        ax = Axes3D(fig)
-        x_comp1, y_comp1, z_comp1 = self.sum1[:, 0], self.sum1[:, 1], self.sum1[:, 2]
-        x_comp2, y_comp2, z_comp2 = self.sum2[:, 0], self.sum2[:, 1], self.sum2[:, 2]
+        ax = fig.add_subplot(projection="3d")
+        comp1, comp2 = self.x_draws[self.phi_is == 1], self.x_draws[self.phi_is == 0]
+        x_comp1, y_comp1, z_comp1 = comp1[:, 0], comp1[:, 1], comp1[:, 2]
+        x_comp2, y_comp2, z_comp2 = comp2[:, 0], comp2[:, 1], comp2[:, 2]
         la = ax.scatter(x_comp1, y_comp1, z_comp1, c="blue", **kwargs)
         lb = ax.scatter(x_comp2, y_comp2, z_comp2, c="orange", **kwargs)
         lc = ax.scatter(

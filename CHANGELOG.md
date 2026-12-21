@@ -115,10 +115,13 @@ Faster fitting, scoring and explanations with the same results and API; see belo
 Works with pandas 3, which a fresh `pip install bhad` now installs. Scores and predictions are unchanged.
 
 ### Bug fix
+- `mvt2mixture.show3D` showed an empty figure on matplotlib 3.6 and later; the 3D axes are now added to the figure.
+- `mvt2mixture.show2D` and `show3D` drew every observation once per component, with the other component's observations at the origin. Each component now shows only its own draws.
 - `Explainer.get_explanation` returned `NaN` instead of `None` for observations without an explanation on pandas 3, and the column had pandas' new `str` dtype. The `explanation` column is now `object` with `None` on pandas 2 and 3.
 - `Discretize` selected string columns with `select_dtypes(include=["object", "category"])`, which raises a deprecation warning on pandas 3 and would stop matching string columns in a future pandas. Columns of dtype `string` (on pandas 2 only via an explicit `dtype="string"`) are now treated as categorical as well.
 
 ### Changed
+- `matplotlib` is now optional: install `bhad[plot]` to use `mvt2mixture.show2D` / `show3D`, which raise an `ImportError` naming the extra otherwise. `bhad` no longer imports matplotlib.
 - `statsmodels` is no longer a dependency. The explainer uses the new `bhad.utils.ECDF` (sorted sample plus `np.searchsorted`) instead of `statsmodels.distributions.ECDF`; it gives the same values, so explanations are unchanged.
 - `tqdm` is no longer a dependency. `Explainer.get_explanation` no longer shows a progress bar; it finishes in well under a second for 100,000 rows.
 - The tests run on both pandas 2 and pandas 3 in CI.

@@ -38,6 +38,8 @@ source .venv/bin/activate
 pip install bhad
 ```
 
+The plotting helpers for the simulated toy data and the example notebooks need matplotlib: install `bhad[plot]` instead.
+
 ## Quick Start
 
 ```python

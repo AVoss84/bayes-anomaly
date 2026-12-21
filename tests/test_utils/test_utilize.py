@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import pytest
 import numpy as np
 import pandas as pd
@@ -256,6 +259,51 @@ def test_mvt2mixture_draw_shape_and_seed() -> None:
     gauss_y, gauss_x = _mixture(k, seed=7, gaussian=True).draw(n_samples=50, k=k, p=0.2)
     assert gauss_x.shape == (50, k)
     assert set(np.unique(gauss_y)).issubset({0, 1})
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+@pytest.mark.parametrize("method, n_axes_dims", [("show2D", 2), ("show3D", 3)])
+def test_mixture_plots_draw_all_points(method: str, n_axes_dims: int) -> None:
+    """``show2D`` / ``show3D`` put every draw plus the two means on one axes.
+
+    Parameters
+    ----------
+    method : str
+        Name of the plotting method.
+    n_axes_dims : int
+        2 for a flat axes, 3 for a 3D axes.
+    """
+    plt = pytest.importorskip("matplotlib.pyplot")
+    plt.switch_backend("Agg")
+    mixture = _mixture(3, seed=7, gaussian=False)
+    mixture.draw(n_samples=100, k=3, p=0.2)
+    getattr(mixture, method)()
+    (ax,) = plt.gcf().axes
+    assert (ax.name == "3d") == (n_axes_dims == 3)
+    assert sum(len(c.get_offsets()) for c in ax.collections) == 100 + 2
+    plt.close("all")
+
+
+def test_plotting_without_matplotlib_names_the_extra(monkeypatch) -> None:
+    """Without matplotlib the plot raises an ImportError pointing to ``bhad[plot]``.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Hides ``matplotlib.pyplot`` from the import system.
+    """
+    monkeypatch.setitem(sys.modules, "matplotlib.pyplot", None)
+    mixture = _mixture(2, seed=7, gaussian=False)
+    mixture.draw(n_samples=20, k=2, p=0.2)
+    with pytest.raises(ImportError, match=r"bhad\[plot\]"):
+        mixture.show2D()
+
+
+def test_importing_bhad_does_not_import_matplotlib() -> None:
+    """``bhad`` works without matplotlib installed."""
+    code = "import sys, bhad.model, bhad.explainer; print('matplotlib' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "False"
 
 
 def test_rbartsim_returns_finite_draws() -> None:
