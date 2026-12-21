@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://squidfunk.github.io/mkdocs-material/schema.json
-site_name: BHAD
+site_name: Bayes-Anomaly
 site_description: Bayesian Histogram-based Anomaly Detection
 site_url: https://avoss84.github.io/bayes-anomaly/
 copyright: Copyright 2026 Alexander Vosseler
