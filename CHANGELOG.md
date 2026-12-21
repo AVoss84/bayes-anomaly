@@ -5,17 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0](https://github.com/AVoss84/bayes-anomaly/compare/0.3.0...0.4.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* matplotlib is now an optional extra (bhad[plot]), and tqdm and statsmodels are no longer dependencies
+
+### Features
+
+* install on Python 3.13 and newer (scipy is no longer capped below 1.13) ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+* matplotlib is now an optional extra (bhad[plot]), and tqdm and statsmodels are no longer dependencies ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+* support pandas 3 and numpy 2, with dependency ranges tested at their lowest and newest versions ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+
+
+### Bug Fixes
+
+* Discretize selects string columns without the pandas 3 deprecation warning ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+* Explainer.get_explanation keeps None for observations without an explanation on pandas 3 ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+* mvt2mixture.show3D showed an empty figure, and both mixture plots drew extra points at the origin ([569980b](https://github.com/AVoss84/bayes-anomaly/commit/569980b3d1dd1112ae461b52b3633dffa257cb8e))
+
+### Details
 
 Works with pandas 3, which a fresh `pip install bhad` now installs. Scores and predictions are unchanged.
 
-### Bug fix
+#### Bug fix
 - `mvt2mixture.show3D` showed an empty figure on matplotlib 3.6 and later; the 3D axes are now added to the figure.
 - `mvt2mixture.show2D` and `show3D` drew every observation once per component, with the other component's observations at the origin. Each component now shows only its own draws.
 - `Explainer.get_explanation` returned `NaN` instead of `None` for observations without an explanation on pandas 3, and the column had pandas' new `str` dtype. The `explanation` column is now `object` with `None` on pandas 2 and 3.
 - `Discretize` selected string columns with `select_dtypes(include=["object", "category"])`, which raises a deprecation warning on pandas 3 and would stop matching string columns in a future pandas. Columns of dtype `string` (on pandas 2 only via an explicit `dtype="string"`) are now treated as categorical as well.
 
-### Changed
+#### Changed
 - Dependency ranges: `numpy>=1.26,<3` (now declared; it was only installed through the other packages), `pandas>=2.1.1,<4`, `scikit-learn>=1.3.1,<2`, `scipy>=1.11.2,<2`, and `matplotlib>=3.8,<4` in the `plot` extra. The lower bounds are the first releases with Python 3.12 wheels. The old cap `scipy<1.13` is gone: it kept numpy at 1.x and made `pip install bhad` compile scipy from source (and fail without a Fortran compiler) on Python 3.13 and newer.
 - CI tests the lowest allowed versions (Python 3.12), the newest pandas 2, and the newest versions of everything (Python 3.14), on every pull request and every Monday. Scores, bins and explanations are identical between the lowest and the newest versions.
 - `matplotlib` is now optional: install `bhad[plot]` to use `mvt2mixture.show2D` / `show3D`, which raise an `ImportError` naming the extra otherwise. `bhad` no longer imports matplotlib.
