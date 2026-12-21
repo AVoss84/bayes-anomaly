@@ -107,6 +107,8 @@ By Jensen's inequality \(E[\log \pi] < \log E[\pi]\), so the posterior mean of a
 
 The posterior of \(\log \pi_{jk}\) has a long left tail when \(a_{jk}\) is small, so mean ± 2 sd is a poor interval. `score_posterior` reports the highest density interval: the shortest interval that holds `hdi_prob` (default 0.95) of \(R\) posterior draws of \(L_i(\pi) + c\).
 
+The shortest interval is the highest density interval because the posterior of the score is unimodal. Each term \(\log \pi_{jk}\), with \(\pi_{jk} \sim \mathrm{Beta}(a, b)\), has a log-concave density whenever \(b = A_j - a_{jk} \ge 1\), which holds unless a feature is constant in the training data. The score is a sum of independent such terms, and sums of independent log-concave variables are log-concave, hence unimodal. For a unimodal density the set \(\{y : p(y) \ge c\}\) is a single interval, and it is the shortest one with the required mass. With \(R = 500\) the interval endpoints carry Monte Carlo error; raise `n_draws` for precise intervals on rare observations.
+
 A Dirichlet draw is a vector of independent \(\mathrm{Gamma}(a_k, 1)\) variables divided by their sum. For \(a_k = 1/2\) and below, a Gamma draw can underflow to 0, so the package draws its logarithm as \(\log G' + \log(U)/a_k\) with \(G' \sim \mathrm{Gamma}(a_k + 1)\) and \(U \sim \mathrm{Uniform}(0, 1]\), which has the same distribution and stays finite.
 
 ## Training observations
