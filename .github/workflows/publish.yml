@@ -1,10 +1,10 @@
 name: Publish to PyPI
 
+# Manual fallback, e.g. to re-publish a tag whose upload failed. New versions
+# are released by release.yml when the release-please PR is merged.
+
 on:
   workflow_dispatch:
-  # push:
-  #   tags:
-  #     - "0.*"  # Trigger on version tags like v1.0.0, v2.3.1, etc.
 
 jobs:
   build-and-upload:
