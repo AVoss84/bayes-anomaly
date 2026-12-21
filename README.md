@@ -16,7 +16,7 @@ BHAD is an explainable anomaly detection method that leverages Bayesian inferenc
 ### Key Features
 
 - **Explainable AI**: Provides both global and local explanations for anomaly predictions
-- **Bayesian Approach**: Uses Bayesian inference for robust uncertainty quantification
+- **Bayesian Approach**: Dirichlet posteriors per feature; `score_posterior` and `outlier_probability` report each score's credible interval and the posterior probability of being an outlier
 - **High-Dimensional Data**: Handles high-dimensional datasets effectively
 - **Unsupervised Learning**: No labeled data required for training
 - **Linear Structure**: Interpretable model architecture
@@ -64,6 +64,7 @@ anomaly_scores = model.decision_function(X)
 The package includes Jupyter notebooks with practical examples:
 - `Toy_Example.ipynb`: Simulated data demonstration
 - `Titanic_Example.ipynb`: Real-world dataset application
+- `Uncertainty_Example.ipynb`: Score posteriors, outlier probabilities and threshold draws on the Titanic data
 
 ## Research & Publications
 
