@@ -34,7 +34,6 @@ dependencies = [
   "matplotlib>=3.0",
   "scipy>=1.9,<1.13",
   "statsmodels>=0.14",
-  "tqdm>=4.0",
 ]
 
 
