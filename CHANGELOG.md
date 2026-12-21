@@ -119,6 +119,7 @@ Works with pandas 3, which a fresh `pip install bhad` now installs. Scores and p
 - `Discretize` selected string columns with `select_dtypes(include=["object", "category"])`, which raises a deprecation warning on pandas 3 and would stop matching string columns in a future pandas. Columns of dtype `string` (on pandas 2 only via an explicit `dtype="string"`) are now treated as categorical as well.
 
 ### Changed
+- `statsmodels` is no longer a dependency. The explainer uses the new `bhad.utils.ECDF` (sorted sample plus `np.searchsorted`) instead of `statsmodels.distributions.ECDF`; it gives the same values, so explanations are unchanged.
 - `tqdm` is no longer a dependency. `Explainer.get_explanation` no longer shows a progress bar; it finishes in well under a second for 100,000 rows.
 - The tests run on both pandas 2 and pandas 3 in CI.
 - The examples in the docs and notebooks select categorical columns with `include=["object", "category", "string"]`.

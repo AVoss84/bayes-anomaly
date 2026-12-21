@@ -2,10 +2,9 @@ from typing import List, Tuple, Type
 from copy import deepcopy
 import numpy as np
 import pandas as pd
-from statsmodels.distributions.empirical_distribution import ECDF
 from sklearn.utils.validation import check_is_fitted
 from bhad.model import BHAD
-from bhad.utils import Discretize, timer
+from bhad.utils import ECDF, Discretize, timer
 
 
 class Explainer:
