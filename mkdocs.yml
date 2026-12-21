@@ -83,6 +83,7 @@ plugins:
 nav:
   - Home: index.md
   - Algorithm: algorithm.md
+  - Uncertainty: uncertainty.md
   - Installation: installation.md
   - Quick start: quickstart.md
   - Examples:
@@ -91,4 +92,5 @@ nav:
   - API reference:
       - BHAD: api/model.md
       - Explainer: api/explainer.md
+      - Posterior: api/posterior.md
       - Utilities: api/utils.md

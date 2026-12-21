@@ -125,6 +125,8 @@ S(z_i)
 
 `contamination` is the left-tail fraction of the training scores. The threshold is the empirical quantile of those scores at that fraction. `decision_function` subtracts the threshold from the sum. A value at or below zero is an outlier. `predict` returns `-1` for those observations and `1` for the others.
 
+The score is a single number. [Uncertainty](uncertainty.md) describes its posterior distribution and the posterior probability that an observation is an outlier.
+
 ## Procedure
 
 This is the calculation in [section 2.4][sec-2-4], in the form the package runs.

@@ -1,0 +1,3 @@
+# Posterior
+
+::: bhad.posterior

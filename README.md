@@ -16,7 +16,7 @@ BHAD is an explainable anomaly detection method that leverages Bayesian inferenc
 ### Key Features
 
 - **Explainable AI**: Provides both global and local explanations for anomaly predictions
-- **Bayesian Approach**: Uses Bayesian inference for robust uncertainty quantification
+- **Bayesian Approach**: Dirichlet posteriors per feature; `score_posterior` and `outlier_probability` report each score's credible interval and the posterior probability of being an outlier
 - **High-Dimensional Data**: Handles high-dimensional datasets effectively
 - **Unsupervised Learning**: No labeled data required for training
 - **Linear Structure**: Interpretable model architecture

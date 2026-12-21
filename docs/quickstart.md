@@ -31,4 +31,11 @@ print(local_expl.global_feat_imp)
 
 `fit_predict` returns `-1` for outliers and `1` for inliers. `get_explanation` stores `global_feat_imp` on the fitted explainer. The attribute `model._discretizer` is the fitted histogram transformer. It is part of the call the examples use. It is not listed in the public API pages.
 
+The score has a posterior distribution, because the bin probabilities are uncertain. `score_posterior` returns its mean, standard deviation and highest density interval, and `outlier_probability` the posterior probability that an observation is an outlier. The [Uncertainty](uncertainty.md) page has the details.
+
+```python
+posterior = model.score_posterior(dataset, random_state=0)  # score, mean, sd, hdi_lower, hdi_upper
+p_outlier = model.outlier_probability(dataset, random_state=0)
+```
+
 The two notebooks in the repository run the same steps on simulated data and on the Titanic data. The write-ups are the [toy example](examples/toy.md) and the [Titanic example](examples/titanic.md).

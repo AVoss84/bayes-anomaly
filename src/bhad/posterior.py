@@ -10,6 +10,15 @@ from __future__ import annotations
 import numpy as np
 from scipy.special import digamma, logsumexp, polygamma
 
+__all__ = [
+    "dirichlet_log_moments",
+    "draw_log_probabilities",
+    "feature_totals",
+    "highest_density_interval",
+    "log_gamma_variates",
+    "observation_sums",
+]
+
 
 def feature_totals(concentration: np.ndarray, feature_starts: np.ndarray) -> np.ndarray:
     """Sum of the Dirichlet parameters of the feature each bin belongs to.
