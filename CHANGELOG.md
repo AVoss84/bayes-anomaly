@@ -48,13 +48,26 @@ Works with pandas 3, which a fresh `pip install bhad` now installs. Scores and p
 Faster fitting, scoring and explanations with the same results and API; see below. The documentation moved from Sphinx to MkDocs.
 
 ### Changed
-- Much faster bin-count selection (`nbins=None`). The marginal likelihood of all candidate bin counts is computed from one sorted copy of each feature instead of one histogram per candidate, and the prior over the number of bins is evaluated as one array operation. Scores, thresholds and bin labels are unchanged. Fitting 100,000 rows with 10 numeric features drops from about 24 s to about 2 s.
+- Much faster bin-count selection (`nbins=None`). The marginal likelihood of all candidate bin counts is computed from one sorted copy of each feature instead of one histogram per candidate, and the prior over the number of bins is evaluated as one array operation. Scores, thresholds and bin labels are unchanged.
 - New helpers in `bhad.utils`: `log_marglike_nbins_grid`, `log_marginal_prior_nbins` and `bin_values`.
-- `Explainer.get_explanation` builds all explanation texts column-wise instead of looping over observations with a pandas `.loc` assignment per row. Output is unchanged; it runs about 20x faster (about 3-9 µs instead of 60-300 µs per observation).
-- Much lower memory use and faster fitting and scoring with many categorical levels or many rows. `BHAD` no longer builds the dense (n x number of one-hot columns) matrices `df_one`, `f_mat` and `f_mat_bayes`; it keeps the index of the active one-hot column per observation and feature (`active_columns`, `active_columns_`) and the count of that level (`level_counts`, `level_counts_`). Scores, thresholds and predictions are unchanged (up to floating-point rounding in the last digits). Fitting 100,000 rows with three categorical features of 1,000 levels each drops from about 4 s and 8.5 GB peak memory to about 0.4 s and 0.3 GB; fitting 1,000,000 rows with 10 numeric features (`nbins=None`) from about 108 s and 9.6 GB to about 8 s and 2.7 GB.
+- `Explainer.get_explanation` builds all explanation texts column-wise instead of looping over observations with a pandas `.loc` assignment per row. Output is unchanged.
+- Much lower memory use and faster fitting and scoring with many categorical levels or many rows. `BHAD` no longer builds the dense (n x number of one-hot columns) matrices `df_one`, `f_mat` and `f_mat_bayes`; it keeps the index of the active one-hot column per observation and feature (`active_columns`, `active_columns_`) and the count of that level (`level_counts`, `level_counts_`). Scores, thresholds and predictions are unchanged (up to floating-point rounding in the last digits).
 - `df_one`, `df_one_`, `f_mat`, `f_mat_`, `f_mat_bayes` and `f_mat_bayes_` are still available but are now read-only properties that build the dense matrix on access.
 - `onehot_encoder` builds its column indices directly instead of going through `pandas.get_dummies`, and encodes new data in time independent of the number of levels. New: `onehot_encoder.transform_indices` and `column_indices_`. `**kwargs` are no longer passed to `get_dummies`, and `transform` no longer returns the training matrix for other data with the same shape and index.
 - `Explainer.get_explanation` reads `BHAD.level_counts` instead of searching the dense `f_mat` for non-zero entries.
+
+### Performance
+
+| Case | Before | After |
+|---|---:|---:|
+| Fit, `nbins=None`, 100,000 rows × 10 numeric | 24.0 s | 2.1 s |
+| Fit, `nbins=None`, 1,000,000 rows × 10 numeric + 2 categorical | 108 s, 9.6 GB | 7.9 s, 2.7 GB |
+| Fit, 100,000 rows × 5 numeric + 3 categorical × 1,000 levels | 4.0 s, 8.6 GB | 0.4 s, 0.3 GB |
+| Fit, 100,000 rows × 3 categorical × 10,000 levels | about 400 s | 0.5 s, 0.3 GB |
+| `get_explanation`, 200,000 rows × 6 numeric + 2 categorical | 14.7 s | 0.8 s |
+| `get_explanation`, 200,000 rows × 3 numeric + 3 categorical × 1,000 levels | 60.6 s | 1.8 s |
+
+Time is wall-clock, memory is peak resident memory of a separate process; one machine with 24 GB RAM, single runs (best of 2 for `get_explanation`). The "about 400 s" figure is from an earlier, rougher run that was not repeated. Full tables: [#2](https://github.com/AVoss84/bayes-anomaly/pull/2), [#4](https://github.com/AVoss84/bayes-anomaly/pull/4), [#5](https://github.com/AVoss84/bayes-anomaly/pull/5).
 
 ### Bug fix
 - `Discretize.fit` (and `BHAD` with `make_labels=True`) failed with an `AttributeError` on current pandas.
