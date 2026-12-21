@@ -926,7 +926,7 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
         Returns
         -------
         onehot_encoder
-            The fitted encoder. ``column_indices_`` holds, for each training row
+            The fitted encoder. ``column_indices_`` holds, for each training observation
             and column, the index of the one-hot column that is 1.
 
         Raises
@@ -985,19 +985,19 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
         return self._to_sparse(self.column_indices_, dtype=bool)
 
     def _to_sparse(self, indices: np.ndarray, dtype: type = np.float64) -> csr_matrix:
-        """Turn column indices (one per row and feature) into a sparse matrix.
+        """Turn column indices (one per observation and feature) into a sparse matrix.
 
         Parameters
         ----------
         indices : np.ndarray of shape (n_rows, n_features)
-            Index of the one-hot column that is 1, per row and feature.
+            Index of the one-hot column that is 1, per observation and feature.
         dtype : type, optional
             Data type of the stored ones.
 
         Returns
         -------
         scipy.sparse.csr_matrix of shape (n_rows, n_dummy_columns)
-            One-hot matrix with ``n_features`` ones per row.
+            One-hot matrix with ``n_features`` ones per observation.
         """
         n_rows, n_features = indices.shape
         return csr_matrix(
@@ -1024,7 +1024,7 @@ class onehot_encoder(TransformerMixin, BaseEstimator):
         Returns
         -------
         np.ndarray of shape (n_rows, n_features), dtype int32
-            Index of the one-hot column that is 1, per row and feature.
+            Index of the one-hot column that is 1, per observation and feature.
         """
         check_is_fitted(self)
         self.selected_col = X.columns[~X.columns.isin(self.exclude_col)]

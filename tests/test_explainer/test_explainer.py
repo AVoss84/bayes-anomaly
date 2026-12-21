@@ -332,7 +332,7 @@ class TestExplanationText:
     def test_missing_explanations_are_none_in_an_object_column(
         self, fitted_mixed_model: tuple
     ) -> None:
-        """Rows without text hold ``None``, not NaN, on pandas 2 and 3 alike.
+        """Observations without text hold ``None``, not NaN, on pandas 2 and 3 alike.
 
         Parameters
         ----------
@@ -346,7 +346,7 @@ class TestExplanationText:
         assert result.notna().any() and result.isna().any()
         assert all(isinstance(v, str) or v is None for v in result)
 
-    def test_non_default_index_keeps_one_row_per_observation(
+    def test_non_default_index_keeps_one_explanation_per_observation(
         self, fitted_mixed_model: tuple
     ) -> None:
         """The explanation is aligned by position, not by index label.

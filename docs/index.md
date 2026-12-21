@@ -1,6 +1,6 @@
 # Bayesian Histogram Anomaly Detection
 
-BHAD is a Python package for unsupervised anomaly detection. Each feature is modelled as a histogram. The score of a row is a sum of how unusual that row's bins are, so the same sum explains the score feature by feature.
+BHAD is a Python package for unsupervised anomaly detection. Each feature is modelled as a histogram. The score of an observation is a sum of how unusual that observation's bins are, so the same sum explains the score feature by feature.
 
 ## Start here
 
