@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3](https://github.com/AVoss84/bayes-anomaly/compare/0.7.2...0.7.3) (2026-12-22)
+
+
+### Documentation
+
+* clarify posterior mean score in the Uncertainty page ([#36](https://github.com/AVoss84/bayes-anomaly/issues/36)) ([b7a8c5a](https://github.com/AVoss84/bayes-anomaly/commit/b7a8c5ae70b18511e81067be603327b98d8e10ce))
+
 ## [0.7.2](https://github.com/AVoss84/bayes-anomaly/compare/0.7.1...0.7.2) (2026-12-21)
 
 
