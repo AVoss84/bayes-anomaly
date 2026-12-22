@@ -1,6 +1,6 @@
 # Uncertainty
 
-`score_samples` returns one number per observation, the **predictive score**. It is unchanged, and `predict` and the threshold still use it. But the bin probabilities behind it are uncertain: each feature has a Dirichlet posterior over them. `score_posterior` describes how much an observation's score could vary under plausible bin probabilities (mean, standard deviation, highest density interval). `outlier_probability` gives the posterior probability that an observation is an outlier, including the uncertainty of the threshold.
+`score_samples` returns one number per observation, the **predictive score**. It is unchanged, and `predict` and the threshold still use it. But the bin probabilities behind it are uncertain: each feature has a Dirichlet posterior over them. The score of an observation is a function of these parameters, \(S(x_i; \pi) = \log p(x_i \mid \pi)\) (the parameters are often written \(\theta\); here \(\theta = \pi\)). Because \(\pi\) has a posterior, so does this function: each observation has a posterior distribution of its score. `score_posterior` summarizes that distribution: its mean, the **posterior mean score** \(\bar S_i = E[S(x_i; \pi) \mid Z]\) (column `mean`), its standard deviation (`sd`) and its highest density interval. The predictive score is a different summary: it is not the mean of this distribution (see [below](#why-they-differ)). `outlier_probability` gives the posterior probability that an observation is an outlier, including the uncertainty of the threshold.
 
 ```python
 from bhad.model import BHAD
@@ -9,7 +9,8 @@ model = BHAD(contamination=0.01, num_features=num_cols, cat_features=cat_cols, n
 model.fit(X_train)
 
 posterior = model.score_posterior(X_new, n_draws=500, hdi_prob=0.95, random_state=0)
-# columns: score (= score_samples), mean, sd, hdi_lower, hdi_upper
+# columns: score (= predictive score = score_samples); mean (= posterior mean score),
+# sd, hdi_lower, hdi_upper (summaries of the posterior of the score as a function of pi)
 p_outlier = model.outlier_probability(X_new, n_draws=500, random_state=0)
 ```
 
@@ -37,7 +38,7 @@ Every expectation \(E[\,\cdot \mid Z]\) below is over this posterior of \(\pi\),
 
 ### Definitions
 
-Both scores summarize the data density over the posterior. They differ only in the order of the logarithm and the expectation:
+The log density \(\log p(x_i \mid \pi)\) is a function of the parameters \(\pi\). With \(\pi\) uncertain, it has a posterior distribution, and the posterior mean score is the mean of that distribution. Both scores summarize the data density over the posterior of \(\pi\). They differ only in the order of the logarithm and the expectation:
 
 \[
 S_i = \log E\big[p(x_i \mid \pi) \mid Z\big]
@@ -46,7 +47,7 @@ S_i = \log E\big[p(x_i \mid \pi) \mid Z\big]
 \]
 
 - The **predictive score** \(S_i\) averages the density, then takes the log. \(E[p(x_i \mid \pi) \mid Z] = \int p(x_i \mid \pi)\, p(\pi \mid Z)\, d\pi = p(x_i \mid Z)\) is the posterior predictive probability of the observation ([equation (13)][eq-13]).
-- The **posterior mean score** \(\bar S_i\) takes the log of the density, then averages. It is the mean of the log likelihood \(\log p(x_i \mid \pi)\) over plausible values of \(\pi\).
+- The **posterior mean score** \(\bar S_i\) takes the log of the density, then averages. It is the mean of the posterior of the score function \(\pi \mapsto \log p(x_i \mid \pi)\), that is, the average of the log likelihood over plausible values of \(\pi\).
 
 ### Closed forms
 
