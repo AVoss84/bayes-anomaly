@@ -1,0 +1,1471 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Bayesian Histogram-based Anomaly Detection">
+      
+      
+      
+        <link rel="canonical" href="https://avoss84.github.io/bayes-anomaly/uncertainty/">
+      
+      
+        <link rel="prev" href="../algorithm/">
+      
+      
+        <link rel="next" href="../installation/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Uncertainty - Bayes-Anomaly</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#uncertainty" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Bayes-Anomaly" class="md-header__button md-logo" aria-label="Bayes-Anomaly" data-md-component="logo">
+      
+  <img src="../assets/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bayes-Anomaly
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Uncertainty
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/AVoss84/bayes-anomaly" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    bayes-anomaly
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Bayes-Anomaly" class="md-nav__button md-logo" aria-label="Bayes-Anomaly" data-md-component="logo">
+      
+  <img src="../assets/logo.svg" alt="logo">
+
+    </a>
+    Bayes-Anomaly
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/AVoss84/bayes-anomaly" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    bayes-anomaly
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../algorithm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uncertainty
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uncertainty
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#predictive-score-and-posterior-mean-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Predictive score and posterior mean score
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Predictive score and posterior mean score">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#definitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Definitions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#closed-forms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Closed forms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-they-differ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why they differ
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scale
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#standard-deviation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Standard deviation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#score-draws-and-intervals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Score draws and intervals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#training-observations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training observations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#probability-of-being-an-outlier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Probability of being an outlier
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results-on-the-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results on the examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#draws-and-plots" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Draws and plots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope-and-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope and cost
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Examples
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/toy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Toy data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/titanic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Titanic
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BHAD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/explainer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Explainer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/posterior/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Posterior
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Utilities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#predictive-score-and-posterior-mean-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Predictive score and posterior mean score
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Predictive score and posterior mean score">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#definitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Definitions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#closed-forms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Closed forms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-they-differ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why they differ
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scale
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#standard-deviation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Standard deviation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#score-draws-and-intervals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Score draws and intervals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#training-observations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training observations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#probability-of-being-an-outlier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Probability of being an outlier
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results-on-the-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results on the examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#draws-and-plots" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Draws and plots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope-and-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope and cost
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="uncertainty">Uncertainty<a class="headerlink" href="#uncertainty" title="Permanent link">&para;</a></h1>
+<p><code>score_samples</code> returns one number per observation, the <strong>predictive score</strong>. It is unchanged, and <code>predict</code> and the threshold still use it. But the bin probabilities behind it are uncertain: each feature has a Dirichlet posterior over them. The score of an observation is a function of these parameters, <span class="arithmatex">\(S(x_i; \pi) = \log p(x_i \mid \pi)\)</span> (the parameters are often written <span class="arithmatex">\(\theta\)</span>; here <span class="arithmatex">\(\theta = \pi\)</span>). Because <span class="arithmatex">\(\pi\)</span> has a posterior, so does this function: each observation has a posterior distribution of its score. <code>score_posterior</code> summarizes that distribution: its mean, the <strong>posterior mean score</strong> <span class="arithmatex">\(\bar S_i = E[S(x_i; \pi) \mid Z]\)</span> (column <code>mean</code>), its standard deviation (<code>sd</code>) and its highest density interval. The predictive score is a different summary: it is not the mean of this distribution (see <a href="#why-they-differ">below</a>). <code>outlier_probability</code> gives the posterior probability that an observation is an outlier, including the uncertainty of the threshold.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">bhad.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">BHAD</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">model</span> <span class="o">=</span> <span class="n">BHAD</span><span class="p">(</span><span class="n">contamination</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">num_features</span><span class="o">=</span><span class="n">num_cols</span><span class="p">,</span> <span class="n">cat_features</span><span class="o">=</span><span class="n">cat_cols</span><span class="p">,</span> <span class="n">nbins</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">posterior</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">score_posterior</span><span class="p">(</span><span class="n">X_new</span><span class="p">,</span> <span class="n">n_draws</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">hdi_prob</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># columns: score (= predictive score = score_samples); mean (= posterior mean score),</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1"># sd, hdi_lower, hdi_upper (summaries of the posterior of the score as a function of pi)</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">p_outlier</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">outlier_probability</span><span class="p">(</span><span class="n">X_new</span><span class="p">,</span> <span class="n">n_draws</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</code></pre></div>
+<p>Notation follows the <a href="../algorithm/">Algorithm</a> page: features <span class="arithmatex">\(j = 1, \ldots, D\)</span>; <span class="arithmatex">\(s_{ij}\)</span> the bin of observation <span class="arithmatex">\(i\)</span> in feature <span class="arithmatex">\(j\)</span>; <span class="arithmatex">\(n_{jk}\)</span> the training count of bin <span class="arithmatex">\(k\)</span> of feature <span class="arithmatex">\(j\)</span>; <span class="arithmatex">\(a_{jk} = \alpha + n_{jk}\)</span> its posterior parameter; and <span class="arithmatex">\(A_j = \sum_k a_{jk}\)</span>. Posterior draws are indexed <span class="arithmatex">\(r = 1, \ldots, R\)</span>, with <span class="arithmatex">\(R\)</span> the <code>n_draws</code> argument.</p>
+<h2 id="predictive-score-and-posterior-mean-score">Predictive score and posterior mean score<a class="headerlink" href="#predictive-score-and-posterior-mean-score" title="Permanent link">&para;</a></h2>
+<h3 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h3>
+<p>The bin probabilities <span class="arithmatex">\(\pi_j = (\pi_{j1}, \ldots, \pi_{jK_j})\)</span> of feature <span class="arithmatex">\(j\)</span> are unknown. Their posterior given the training data <span class="arithmatex">\(Z\)</span> is</p>
+<div class="arithmatex">\[
+\pi_j \mid Z \sim \mathrm{Dirichlet}(a_{j1}, \ldots, a_{jK_j}),
+\]</div>
+<p>independently over features. Given <span class="arithmatex">\(\pi\)</span>, the data density of observation <span class="arithmatex">\(i\)</span> is the product of the probabilities of the bins it falls into, one per feature:</p>
+<div class="arithmatex">\[
+p(x_i \mid \pi) = \prod_{j=1}^{D} \pi_{j, s_{ij}} .
+\]</div>
+<p>Here <span class="arithmatex">\(s_{ij} \in \{1, \ldots, K_j\}\)</span> is the index of the bin that observation <span class="arithmatex">\(i\)</span> falls into for feature <span class="arithmatex">\(j\)</span>, so <span class="arithmatex">\(\pi_{j, s_{ij}}\)</span> is the probability of that bin. For example, if feature <span class="arithmatex">\(j\)</span> is age and passenger <span class="arithmatex">\(i\)</span>, aged 34, falls into age bin 5, then <span class="arithmatex">\(s_{ij} = 5\)</span> and the factor for age is <span class="arithmatex">\(\pi_{j, 5}\)</span>. Each observation contributes exactly one factor per feature.</p>
+<p>Every expectation <span class="arithmatex">\(E[\,\cdot \mid Z]\)</span> below is over this posterior of <span class="arithmatex">\(\pi\)</span>, that is, over the plausible values of the bin probabilities given the training data. It is never an average over bins: the bins <span class="arithmatex">\(s_{ij}\)</span> of the observation stay fixed.</p>
+<h3 id="definitions">Definitions<a class="headerlink" href="#definitions" title="Permanent link">&para;</a></h3>
+<p>The log density <span class="arithmatex">\(\log p(x_i \mid \pi)\)</span> is a function of the parameters <span class="arithmatex">\(\pi\)</span>. With <span class="arithmatex">\(\pi\)</span> uncertain, it has a posterior distribution, and the posterior mean score is the mean of that distribution. Both scores summarize the data density over the posterior of <span class="arithmatex">\(\pi\)</span>. They differ only in the order of the logarithm and the expectation:</p>
+<div class="arithmatex">\[
+S_i = \log E\big[p(x_i \mid \pi) \mid Z\big]
+\qquad\qquad
+\bar S_i = E\big[\log p(x_i \mid \pi) \mid Z\big].
+\]</div>
+<ul>
+<li>The <strong>predictive score</strong> <span class="arithmatex">\(S_i\)</span> averages the density, then takes the log. <span class="arithmatex">\(E[p(x_i \mid \pi) \mid Z] = \int p(x_i \mid \pi)\, p(\pi \mid Z)\, d\pi = p(x_i \mid Z)\)</span> is the posterior predictive probability of the observation (<a href="https://www.mdpi.com/2227-9091/10/7/132/htm#FD13-risks-10-00132">equation (13)</a>).</li>
+<li>The <strong>posterior mean score</strong> <span class="arithmatex">\(\bar S_i\)</span> takes the log of the density, then averages. It is the mean of the posterior of the score function <span class="arithmatex">\(\pi \mapsto \log p(x_i \mid \pi)\)</span>, that is, the average of the log likelihood over plausible values of <span class="arithmatex">\(\pi\)</span>.</li>
+</ul>
+<h3 id="closed-forms">Closed forms<a class="headerlink" href="#closed-forms" title="Permanent link">&para;</a></h3>
+<p>Predictive score:</p>
+<div class="arithmatex">\[
+\begin{aligned}
+S_i &amp;= \log E\Big[\prod_{j} \pi_{j, s_{ij}} \,\Big|\, Z\Big] \\
+    &amp;= \log \prod_{j} E\big[\pi_{j, s_{ij}} \mid Z\big]
+       &amp;&amp; \text{the features' posteriors are independent} \\
+    &amp;= \sum_{j} \log \frac{a_{j, s_{ij}}}{A_j}
+       &amp;&amp; \text{mean of a Dirichlet component: } E[\pi_{jk} \mid Z] = a_{jk} / A_j .
+\end{aligned}
+\]</div>
+<p>Posterior mean score:</p>
+<div class="arithmatex">\[
+\begin{aligned}
+\bar S_i &amp;= E\Big[\sum_{j} \log \pi_{j, s_{ij}} \,\Big|\, Z\Big] \\
+    &amp;= \sum_{j} E\big[\log \pi_{j, s_{ij}} \mid Z\big]
+       &amp;&amp; \text{linearity of the expectation} \\
+    &amp;= \sum_{j} \big(\psi(a_{j, s_{ij}}) - \psi(A_j)\big)
+       &amp;&amp; \pi_{jk} \mid Z \sim \mathrm{Beta}(a_{jk}, A_j - a_{jk}) .
+\end{aligned}
+\]</div>
+<p><span class="arithmatex">\(\psi\)</span> is the digamma function. The last step uses that a single component of a Dirichlet is Beta distributed, and that <span class="arithmatex">\(E[\log \pi] = \psi(a) - \psi(a + b)\)</span> for <span class="arithmatex">\(\pi \sim \mathrm{Beta}(a, b)\)</span>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Predictive score <span class="arithmatex">\(S_i\)</span></th>
+<th>Posterior mean score <span class="arithmatex">\(\bar S_i\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>definition</td>
+<td><span class="arithmatex">\(\log E[p(x_i \mid \pi) \mid Z]\)</span></td>
+<td><span class="arithmatex">\(E[\log p(x_i \mid \pi) \mid Z]\)</span></td>
+</tr>
+<tr>
+<td>closed form</td>
+<td><span class="arithmatex">\(\sum_j \big(\log a_{j, s_{ij}} - \log A_j\big)\)</span></td>
+<td><span class="arithmatex">\(\sum_j \big(\psi(a_{j, s_{ij}}) - \psi(A_j)\big)\)</span></td>
+</tr>
+<tr>
+<td>returned by</td>
+<td><code>score_samples</code>; column <code>score</code></td>
+<td>column <code>mean</code> of <code>score_posterior</code></td>
+</tr>
+<tr>
+<td>used for</td>
+<td>the threshold, <code>predict</code>, <code>decision_function</code></td>
+<td>describing uncertainty only</td>
+</tr>
+</tbody>
+</table>
+<h3 id="why-they-differ">Why they differ<a class="headerlink" href="#why-they-differ" title="Permanent link">&para;</a></h3>
+<p>The logarithm is concave, so by Jensen's inequality the log of an average is at least the average of the logs:</p>
+<div class="arithmatex">\[
+\bar S_i \;\le\; S_i ,
+\]</div>
+<p>with equality only if <span class="arithmatex">\(p(x_i \mid \pi)\)</span> does not vary over the posterior. Example: if a bin probability were equally likely to be 0.01 or 0.03, the predictive score would use <span class="arithmatex">\(\log 0.02 = -3.91\)</span> and the posterior mean score <span class="arithmatex">\(\tfrac12(\log 0.01 + \log 0.03) = -4.06\)</span>. The gap is small when the bin probabilities are well determined and grows in rare bins (<a href="#standard-deviation">Standard deviation</a>).</p>
+<h3 id="scale">Scale<a class="headerlink" href="#scale" title="Permanent link">&para;</a></h3>
+<p>Both columns are reported on the scale of <code>score_samples</code>, so they can be compared with each other and with the threshold. <code>score_samples</code> divides by the total over all bins, <span class="arithmatex">\(A = \sum_j A_j\)</span>, instead of by each <span class="arithmatex">\(A_j\)</span>. Because an observation falls into exactly one bin per feature, this adds the same constant <span class="arithmatex">\(c = \sum_j \log (A_j / A)\)</span> to every observation; both columns add <span class="arithmatex">\(c\)</span>. <code>score_samples</code> also does not divide by the number of bins as <a href="https://www.mdpi.com/2227-9091/10/7/132/htm#FD14-risks-10-00132">equation (14)</a> does (<a href="../algorithm/#score">Algorithm</a>). Neither difference changes the ranking of the observations.</p>
+<p>A training observation is scored without its own counts: <span class="arithmatex">\(a_{j, s_{ij}} - 1\)</span> and <span class="arithmatex">\(A_j - 1\)</span> replace <span class="arithmatex">\(a_{j, s_{ij}}\)</span> and <span class="arithmatex">\(A_j\)</span> in both closed forms (<a href="#training-observations">Training observations</a>).</p>
+<h2 id="standard-deviation">Standard deviation<a class="headerlink" href="#standard-deviation" title="Permanent link">&para;</a></h2>
+<p>The log likelihood is a sum over features of <span class="arithmatex">\(\log \pi_{j, s_{ij}}\)</span>. These terms are independent because the features' posteriors are, so there are no covariance terms, and for <span class="arithmatex">\(\pi \sim \mathrm{Beta}(a, b)\)</span>, <span class="arithmatex">\(\mathrm{Var}[\log \pi] = \psi'(a) - \psi'(a + b)\)</span> with the trigamma function <span class="arithmatex">\(\psi'\)</span>:</p>
+<div class="arithmatex">\[
+\mathrm{Var}\big[\log p(x_i \mid \pi) \mid Z\big] = \sum_{j} \big(\psi'(a_{j, s_{ij}}) - \psi'(A_j)\big).
+\]</div>
+<p>The columns <code>mean</code> and <code>sd</code> are these closed forms plus <span class="arithmatex">\(c\)</span> for <code>mean</code>; no draws are involved. <span class="arithmatex">\(\psi'(a)\)</span> is about <span class="arithmatex">\(1/a\)</span> for large <span class="arithmatex">\(a\)</span> and above <span class="arithmatex">\(1/a^2\)</span> for small <span class="arithmatex">\(a\)</span>, so the variance is large only for bins with few training observations. The contribution of one feature with 1,000 training observations, 10 bins and <span class="arithmatex">\(\alpha = 1/2\)</span>, so <span class="arithmatex">\(A_j = 1{,}005\)</span>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">training count <span class="arithmatex">\(n\)</span></th>
+<th style="text-align: right;">predictive score term <span class="arithmatex">\(\log (a / A_j)\)</span></th>
+<th style="text-align: right;">posterior mean score term <span class="arithmatex">\(\psi(a) - \psi(A_j)\)</span></th>
+<th style="text-align: right;">sd</th>
+<th>95% HDI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">300</td>
+<td style="text-align: right;">−1.21</td>
+<td style="text-align: right;">−1.21</td>
+<td style="text-align: right;">0.05</td>
+<td>[−1.30, −1.11]</td>
+</tr>
+<tr>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">−3.50</td>
+<td style="text-align: right;">−3.51</td>
+<td style="text-align: right;">0.18</td>
+<td>[−3.87, −3.17]</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">−6.51</td>
+<td style="text-align: right;">−6.88</td>
+<td style="text-align: right;">0.97</td>
+<td>[−8.82, −5.19]</td>
+</tr>
+<tr>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">−7.61</td>
+<td style="text-align: right;">−8.88</td>
+<td style="text-align: right;">2.22</td>
+<td>[−13.34, −5.54]</td>
+</tr>
+</tbody>
+</table>
+<p>Rare bins are where the candidate outliers are, so the uncertainty is largest exactly where the outlier decision is made.</p>
+<h2 id="score-draws-and-intervals">Score draws and intervals<a class="headerlink" href="#score-draws-and-intervals" title="Permanent link">&para;</a></h2>
+<p>A posterior draw <span class="arithmatex">\(\pi^{(r)}\)</span> gives the <strong>score draw</strong> of observation <span class="arithmatex">\(i\)</span>, its log likelihood under that draw on the scale of <code>score_samples</code>:</p>
+<div class="arithmatex">\[
+S_i^{(r)} = \log p\big(x_i \mid \pi^{(r)}\big) + c .
+\]</div>
+<p>The average of the score draws approaches the posterior mean score <span class="arithmatex">\(\bar S_i + c\)</span> as <span class="arithmatex">\(R\)</span> grows, not the predictive score.</p>
+<p>The distribution of <span class="arithmatex">\(\log \pi_{jk}\)</span> has a long left tail when <span class="arithmatex">\(a_{jk}\)</span> is small, so mean ± 2 sd is a poor interval. <code>score_posterior</code> reports the highest density interval (HDI): the shortest interval that holds <code>hdi_prob</code> (default 0.95) of the <span class="arithmatex">\(R\)</span> score draws. Each term <span class="arithmatex">\(\log \pi_{jk}\)</span> has a log-concave density when <span class="arithmatex">\(A_j - a_{jk} \ge 1\)</span>, which holds unless a feature is constant in the training data. A sum of independent log-concave terms is log-concave and therefore unimodal, and for a unimodal distribution the shortest interval is the HDI. With <span class="arithmatex">\(R = 500\)</span> the endpoints carry Monte Carlo error; raise <code>n_draws</code> for precise intervals on rare observations.</p>
+<h2 id="training-observations">Training observations<a class="headerlink" href="#training-observations" title="Permanent link">&para;</a></h2>
+<p><code>fit</code> scores a training observation without its own counts (<a href="../algorithm/#training-observations-leave-one-out">leave one out</a>), and so does the posterior: an observation in bin <span class="arithmatex">\(k\)</span> of feature <span class="arithmatex">\(j\)</span> uses the posterior <span class="arithmatex">\(\mathrm{Dirichlet}\)</span> with <span class="arithmatex">\(a_{jk} - 1\)</span> in place of <span class="arithmatex">\(a_{jk}\)</span>. Its predictive score then equals the stored training score.</p>
+<p>One set of Gamma draws serves every leave-one-out posterior. A Dirichlet draw is a vector of independent Gamma variables divided by their sum. For each occupied bin, <span class="arithmatex">\(G_k \sim \mathrm{Gamma}(a_k)\)</span> is built as <span class="arithmatex">\(G_k^{-} + E_k\)</span> with independent <span class="arithmatex">\(G_k^{-} \sim \mathrm{Gamma}(a_k - 1)\)</span> and <span class="arithmatex">\(E_k \sim \mathrm{Gamma}(1)\)</span>. Then <span class="arithmatex">\(G_k / \sum_l G_l\)</span> is a draw of bin <span class="arithmatex">\(k\)</span> from the full posterior, and <span class="arithmatex">\(G_k^{-} / (\sum_l G_l - E_k)\)</span> an exact draw of bin <span class="arithmatex">\(k\)</span> from the posterior without one observation in that bin. New observations use the full posterior of the same draw.</p>
+<h2 id="probability-of-being-an-outlier">Probability of being an outlier<a class="headerlink" href="#probability-of-being-an-outlier" title="Permanent link">&para;</a></h2>
+<p>The threshold is the <code>contamination</code> quantile of the training scores, so it depends on <span class="arithmatex">\(\pi\)</span> as well. In each draw <span class="arithmatex">\(r\)</span>:</p>
+<ol>
+<li>compute the score draw of every training observation (leave one out);</li>
+<li>take their <code>contamination</code> quantile as the threshold draw <span class="arithmatex">\(\tau^{(r)}\)</span>;</li>
+<li>compare the score draw <span class="arithmatex">\(S_i^{(r)}\)</span> of the observation with <span class="arithmatex">\(\tau^{(r)}\)</span>.</li>
+</ol>
+<p>The posterior probability of being an outlier is the share of draws in which the observation is at or below the threshold:</p>
+<div class="arithmatex">\[
+P(\text{outlier}_i \mid Z) \approx \frac{1}{R} \sum_{r=1}^{R} \mathbf{1}\!\left[S_i^{(r)} \le \tau^{(r)}\right].
+\]</div>
+<p>A value of 1 means the observation is flagged under every plausible set of bin probabilities; 0.3 means in about a third of them, whatever <code>predict</code> says.</p>
+<p>The threshold must be drawn as well, not taken from <code>fit</code>. The fitted threshold is a quantile of predictive scores, while score draws scatter around the lower posterior mean score (<a href="#why-they-differ">Why they differ</a>). Comparing score draws with the fitted threshold would compare two different quantities and flag observations in rare bins too often. On the Titanic training data with <code>contamination=0.01</code>, the mean <span class="arithmatex">\(P(\text{outlier})\)</span> is 3.5% with the fitted threshold and 1.1% with the threshold draws; only the threshold draws reproduce the share <code>fit</code> is built to flag.</p>
+<h2 id="results-on-the-examples">Results on the examples<a class="headerlink" href="#results-on-the-examples" title="Permanent link">&para;</a></h2>
+<p>Titanic (458 training, 226 test observations, 8 features) and the <a href="../examples/toy/">toy data</a> (33,500 training, 16,500 test, 30 features), <code>contamination=0.01</code>, <span class="arithmatex">\(R = 500\)</span>:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align: right;">Titanic</th>
+<th style="text-align: right;">Toy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>median / 99% quantile of <code>sd</code> (training)</td>
+<td style="text-align: right;">0.99 / 2.25</td>
+<td style="text-align: right;">0.13 / 0.64</td>
+</tr>
+<tr>
+<td>median width of the 95% HDI (training)</td>
+<td style="text-align: right;">3.70</td>
+<td style="text-align: right;">0.49</td>
+</tr>
+<tr>
+<td>training observations flagged by <code>predict</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">335</td>
+</tr>
+<tr>
+<td>of those with <span class="arithmatex">\(P(\text{outlier}) &gt; 0.9\)</span></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">328</td>
+</tr>
+<tr>
+<td>of those with <span class="arithmatex">\(P(\text{outlier}) \le 0.5\)</span></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td>unflagged observations with <span class="arithmatex">\(P(\text{outlier}) &gt; 0.5\)</span></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>On the toy data the flagged observations are outliers in nearly every draw. On Titanic, with few observations and many rare levels, four of the five are flagged in fewer than half the draws: the data do not pin down which is the most unusual.</p>
+<p>The three Titanic test observations with the lowest predictive scores:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">score</th>
+<th style="text-align: right;">mean</th>
+<th style="text-align: right;">sd</th>
+<th style="text-align: right;">hdi_lower</th>
+<th style="text-align: right;">hdi_upper</th>
+<th style="text-align: right;"><span class="arithmatex">\(P(\text{outlier})\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">−35.67</td>
+<td style="text-align: right;">−37.32</td>
+<td style="text-align: right;">2.43</td>
+<td style="text-align: right;">−43.07</td>
+<td style="text-align: right;">−33.93</td>
+<td style="text-align: right;">0.35</td>
+</tr>
+<tr>
+<td style="text-align: right;">−35.63</td>
+<td style="text-align: right;">−35.94</td>
+<td style="text-align: right;">0.82</td>
+<td style="text-align: right;">−37.55</td>
+<td style="text-align: right;">−34.42</td>
+<td style="text-align: right;">0.00</td>
+</tr>
+<tr>
+<td style="text-align: right;">−35.63</td>
+<td style="text-align: right;">−35.94</td>
+<td style="text-align: right;">0.82</td>
+<td style="text-align: right;">−37.55</td>
+<td style="text-align: right;">−34.42</td>
+<td style="text-align: right;">0.00</td>
+</tr>
+</tbody>
+</table>
+<p>The predictive scores are almost equal and <code>predict</code> flags none of them, but the first falls into rarer bins: its interval is three times as wide, and it is an outlier in 35% of the draws.</p>
+<h2 id="draws-and-plots">Draws and plots<a class="headerlink" href="#draws-and-plots" title="Permanent link">&para;</a></h2>
+<p><code>score_posterior_draws</code> returns the score draws and threshold draws behind both summaries:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">result</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">score_posterior_draws</span><span class="p">(</span><span class="n">X_new</span><span class="p">,</span> <span class="n">n_draws</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">result</span><span class="o">.</span><span class="n">summary</span>          <span class="c1"># score, mean, sd, hdi_lower, hdi_upper, p_outlier</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">result</span><span class="o">.</span><span class="n">score_draws</span>      <span class="c1"># one row per observation, one column per draw</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">result</span><span class="o">.</span><span class="n">threshold_draws</span>  <span class="c1"># the threshold in each draw</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">result</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">observations</span><span class="o">=</span><span class="p">[</span><span class="mi">49</span><span class="p">,</span> <span class="mi">111</span><span class="p">])</span>
+</code></pre></div>
+<p>With the same <code>random_state</code>, <code>summary</code> equals <code>score_posterior</code> and <code>p_outlier</code> equals <code>outlier_probability</code>. The score draws take <code>len(X) * n_draws * 8</code> bytes (800 MB for 200,000 observations and 500 draws); for large data use the two summary methods. <code>plot</code> needs matplotlib (<code>pip install 'bhad[plot]'</code>). The notebook <a href="https://github.com/AVoss84/bayes-anomaly/blob/main/src/notebooks/Uncertainty_Example.ipynb"><code>Uncertainty_Example.ipynb</code></a> runs this page on the Titanic data.</p>
+<p><img alt="Score posteriors of two Titanic test observations and the threshold posterior" src="../assets/score-posterior-titanic.png" /></p>
+<p>The grey histogram is the threshold posterior and the dashed line the fitted threshold. Each observation has the histogram of its score draws, its 95% HDI as a bar and its predictive score as a tick. Observation 111 is flagged in 2 of 500 draws, because its score draws and the threshold draws overlap only in their tails. Observation 49 has the same predictive score but a long left tail, so it is flagged in 35%.</p>
+<p>The threshold draws (mean −38.15) sit below the fitted threshold (−36.08) for two reasons. First, each training observation's score draws scatter around its posterior mean score, which lies below its predictive score (<a href="#why-they-differ">Why they differ</a>); this accounts for about 0.7 of the gap. Second, in each draw, observations with wide posteriors land among the lowest by chance, which stretches the tail and lowers its quantile. Both effects vanish as bins fill; on the toy data the two are −204.10 and −204.04.</p>
+<h2 id="scope-and-cost">Scope and cost<a class="headerlink" href="#scope-and-cost" title="Permanent link">&para;</a></h2>
+<p>The posterior is conditional on <code>fit</code>: the knots and number of bins are fixed at their MAP values, <span class="arithmatex">\(\alpha\)</span> and <code>contamination</code> are fixed, and features are independent. Uncertainty from these choices is not included.</p>
+<p>Each draw needs one Gamma variable per bin, and scoring is done in chunks, so memory stays bounded. With 10 numeric and 2 categorical features, <span class="arithmatex">\(R = 500\)</span> and new data one fifth the training size:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">training observations</th>
+<th style="text-align: right;"><code>score_posterior</code>, new / training</th>
+<th style="text-align: right;"><code>outlier_probability</code>, new / training</th>
+<th style="text-align: right;">peak memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">100,000</td>
+<td style="text-align: right;">1.2 s / 1.8 s</td>
+<td style="text-align: right;">1.2 s / 1.0 s</td>
+<td style="text-align: right;">0.2 GB</td>
+</tr>
+<tr>
+<td style="text-align: right;">1,000,000</td>
+<td style="text-align: right;">9.7 s / 16 s</td>
+<td style="text-align: right;">13 s / 11 s</td>
+<td style="text-align: right;">0.5 GB</td>
+</tr>
+</tbody>
+</table>
+<p><code>fit</code>, <code>score_samples</code>, <code>predict</code> and the explainer do not use any of this and run as before.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../algorithm/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Algorithm">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Algorithm
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../installation/" class="md-footer__link md-footer__link--next" aria-label="Next: Installation">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Installation
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright 2026 Alexander Vosseler
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.expand", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
